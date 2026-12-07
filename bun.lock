@@ -6,7 +6,7 @@
       "name": "app",
       "devDependencies": {
         "@biomejs/biome": "2.5.15",
-        "@davidvornholt/standards": "0.47.0",
+        "@davidvornholt/standards": "0.49.0",
         "turbo": "^2.11.7",
         "typescript": "7.0.2",
       },
@@ -111,7 +111,7 @@
 
     "@davidvornholt/a11y-testing": ["@davidvornholt/a11y-testing@workspace:packages/a11y-testing"],
 
-    "@davidvornholt/standards": ["@davidvornholt/standards@0.47.0", "", { "dependencies": { "yaml": "^2.9.1" }, "bin": { "standards": "src/cli.ts" } }, "sha512-NvBpUte2jl4nQZJ0jCXbBInPeYT4+kUCTsU3IxMIc25+aWo4jAomByKt+v8pzi/DLkHeJXqevV3uyHE6R1D1bQ=="],
+    "@davidvornholt/standards": ["@davidvornholt/standards@0.49.0", "", { "dependencies": { "yaml": "^2.9.1" }, "bin": { "standards": "src/cli.ts" } }, "sha512-P6EGTWrd7aBAIR0kW8tko8TyWZembd7TfvMp80CtVffnCPKkQwes5/spDCsiw16irSQDJ7uIzOCZgCKGqIPcuQ=="],
 
     "@davidvornholt/typescript-config": ["@davidvornholt/typescript-config@workspace:packages/typescript-config"],
 
