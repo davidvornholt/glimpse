@@ -10,7 +10,7 @@
     "install:user": "bun run build && bun scripts/install.ts"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.7",
+    "@effect/platform-bun": "4.2.0",
     "@glimpse/api": "workspace:*",
     "effect": "4.1.7",
     "uqr": "0.1.3"
