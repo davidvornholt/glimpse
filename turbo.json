@@ -25,7 +25,7 @@
     "test": {
       "outputs": []
     },
-    "test:a11y": {
+    "test:browser": {
       "dependsOn": ["build"],
       "cache": false
     },
