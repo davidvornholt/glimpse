@@ -13,7 +13,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.2.0",
+    "@effect/platform-bun": "4.2.1",
     "@glimpse/api": "workspace:*",
     "effect": "4.2.1"
   },
