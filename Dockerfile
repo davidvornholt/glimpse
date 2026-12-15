@@ -8,7 +8,6 @@ WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY apps/server/package.json ./apps/server/package.json
-COPY packages/a11y-testing/package.json ./packages/a11y-testing/package.json
 COPY packages/browser-testing/package.json ./packages/browser-testing/package.json
 COPY packages/api/package.json ./packages/api/package.json
 COPY packages/typescript-config/package.json ./packages/typescript-config/package.json
