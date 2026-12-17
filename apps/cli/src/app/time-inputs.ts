@@ -149,7 +149,6 @@ export const parseTime = (flag: string, value: string, bound: Bound) =>
     return parsed.value;
   });
 
-/** Parses an optional time flag. */
 export const optionalTime = (
   flag: string,
   value: Option.Option<string>,

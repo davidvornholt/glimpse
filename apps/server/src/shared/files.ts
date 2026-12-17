@@ -62,9 +62,9 @@ export const makeDisk = Effect.gen(function* () {
     });
 
   /**
-   * Makes the data directory, or closes one that an older server, which
-   * followed the umask, left readable by other users. Closing it hides
-   * everything inside, however open those files are themselves.
+   * Makes the data directory, or closes an existing one that other users can
+   * read. Closing it hides everything inside, however open those files are
+   * themselves.
    */
   const makeDataDirectory = (directory: string) =>
     Effect.gen(function* () {

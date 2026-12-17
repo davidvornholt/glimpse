@@ -70,9 +70,9 @@ class DeleteScheduler(
 }
 
 internal fun deletionSession(
-    origin: String?,
+    origin: String,
     current: Session?,
-): Session? = current?.takeIf { origin != null && PairingLink.sameServer(it.server, origin) }
+): Session? = current?.takeIf { PairingLink.sameServer(it.server, origin) }
 
 class DeleteWorker(
     context: Context,
@@ -80,9 +80,9 @@ class DeleteWorker(
 ) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val id = inputData.getString(KEY_ID) ?: return Result.failure()
+        val server = inputData.getString(KEY_SERVER) ?: return Result.failure()
         val graph = (applicationContext as GlimpseApp).graph
-        // Older work carries no server. Its destination cannot be recovered safely.
-        val session = deletionSession(inputData.getString(KEY_SERVER), graph.sessions.currentSession()) ?: return Result.success()
+        val session = deletionSession(server, graph.sessions.currentSession()) ?: return Result.success()
         return try {
             graph.api(session).delete(id)
             Result.success()

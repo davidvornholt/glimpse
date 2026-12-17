@@ -11,7 +11,6 @@ class DeletionSessionTest {
     @Test
     fun `only the originating endpoint receives a queued deletion`() {
         assertNull(deletionSession("https://glimpse.example.com/other", session))
-        assertNull(deletionSession(null, session))
         assertEquals(session, deletionSession("https://glimpse.example.com:443", session))
     }
 }

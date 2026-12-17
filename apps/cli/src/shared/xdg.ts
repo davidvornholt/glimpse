@@ -14,6 +14,6 @@ export const xdgDirectory = (variable: string, fallback: string) =>
     const home = yield* Config.NonEmptyString('HOME');
     return path.join(home, fallback);
   }).pipe(
-    // Without HOME there is no sensible place for the API key.
+    // Without HOME there is no sensible place for the owner token.
     Effect.orDie,
   );
