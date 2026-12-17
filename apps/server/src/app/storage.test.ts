@@ -115,7 +115,7 @@ describe('the data directory', () => {
     }
   });
 
-  it('closes a data directory that an older server left open', async () => {
+  it('closes an existing data directory that other users can read', async () => {
     const dataDirectory = join(parent, 'data');
     await mkdir(dataDirectory);
     await chmod(dataDirectory, 0o755);
