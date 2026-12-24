@@ -71,6 +71,7 @@ export const waitOnce = ({ after, timeoutSeconds, waiter }: WaitRequest) =>
       method: 'GET',
       path: '/v1/photos/wait',
       query: { after, timeoutSeconds: String(timeoutSeconds), waiter },
+      holdSeconds: timeoutSeconds,
     },
     WaitJson,
   );

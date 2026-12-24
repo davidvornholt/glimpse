@@ -1,11 +1,19 @@
 import { AnyErrorBody } from '@glimpse/api/errors';
-import { Context, Effect, Layer, Option, Schema } from 'effect';
+import {
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Result,
+  Schema,
+} from 'effect';
 import {
   FetchHttpClient,
   HttpClient,
   type HttpClientError,
   HttpClientRequest,
-  type HttpClientResponse,
+  HttpClientResponse,
 } from 'effect/http';
 import { type Credentials, readCredentials } from './credentials.ts';
 import {
@@ -15,6 +23,18 @@ import {
   ServerUnreachable,
   UnexpectedResponse,
 } from './errors/errors.ts';
+import { failWhenIdle, ServerWentSilent } from './idle-body.ts';
+
+/**
+ * When packets to the server are lost, such as when it is reachable only over a VPN that is off, the system
+ * would wait over two minutes, longer than an agent's shell command may take.
+ * So a request fails once the server has sent nothing for this long, beyond
+ * the time it may hold a request open on purpose.
+ */
+export const SilenceSeconds = Context.Reference<number>(
+  '@glimpse/cli/shared/SilenceSeconds',
+  { defaultValue: () => 10 },
+);
 
 /**
  * HTTP for every request. A redirect comes back as its own answer instead of
@@ -34,6 +54,8 @@ export type GlimpseRequest = {
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** How long the server may keep the request open before it answers, as in a long poll. */
+  readonly holdSeconds?: number;
 };
 
 /** The Glimpse API, signed in with this machine's owner token. */
@@ -66,6 +88,28 @@ const redirection = 3;
 
 const decodeErrorBody = Schema.decodeUnknownEffect(AnyErrorBody);
 
+/** A failed read of a response's body as `ServerUnreachable`, if the server went silent. */
+const silence = (server: string, error: Error) =>
+  error.cause instanceof ServerWentSilent
+    ? Option.some(
+        new ServerUnreachable({
+          message: `Could not reach ${server}: ${error.cause.message}.`,
+        }),
+      )
+    : Option.none();
+
+/**
+ * A failed read of a response's body as `ServerUnreachable` when the server
+ * went silent, or as `otherwise` when it failed for another reason.
+ */
+export const bodyFailure =
+  <E>(
+    server: string,
+    otherwise: (error: HttpClientError.HttpClientError) => E,
+  ) =>
+  (error: HttpClientError.HttpClientError): E | ServerUnreachable =>
+    Option.getOrElse(silence(server, error), () => otherwise(error));
+
 /** The failure the server's answer stands for, in the server's own words. */
 const failureFor = (
   server: string,
@@ -86,12 +130,14 @@ const failureFor = (
     }
     const body = yield* response.json.pipe(
       Effect.flatMap(decodeErrorBody),
-      Effect.option,
+      Effect.result,
     );
-    return Option.match(body, {
-      onNone: (): GlimpseFailure =>
-        unexpected(server, `HTTP ${status} without an explanation`),
-      onSome: ({ error }): GlimpseFailure =>
+    return Result.match(body, {
+      onFailure: (error): GlimpseFailure =>
+        Option.getOrElse(silence(server, error), () =>
+          unexpected(server, `HTTP ${status} without an explanation`),
+        ),
+      onSuccess: ({ error }): GlimpseFailure =>
         new ServerRejected({ tag: error.tag, message: error.message, status }),
     });
   });
@@ -131,9 +177,28 @@ export const makeGlimpse = (credentials: Credentials) =>
         request.body === undefined
           ? base
           : HttpClientRequest.bodyJsonUnsafe(base, request.body);
-      const response = yield* client
-        .execute(outgoing)
-        .pipe(Effect.mapError(unreachable(server)));
+      const silenceSeconds = yield* SilenceSeconds;
+      const answerSeconds = silenceSeconds + (request.holdSeconds ?? 0);
+      const answered = yield* client.execute(outgoing).pipe(
+        Effect.mapError(unreachable(server)),
+        Effect.timeoutOrElse({
+          duration: Duration.seconds(answerSeconds),
+          orElse: () =>
+            Effect.fail(
+              new ServerUnreachable({
+                message: `Could not reach ${server}: it did not answer within ${answerSeconds} s.`,
+              }),
+            ),
+        }),
+      );
+      const response = Option.match(HttpClientResponse.toWeb(answered), {
+        onNone: () => answered,
+        onSome: (web) =>
+          HttpClientResponse.fromWeb(
+            answered.request,
+            failWhenIdle(web, silenceSeconds),
+          ),
+      });
       if (statusClass(response.status) === success) {
         return response;
       }
@@ -163,7 +228,11 @@ export const requestJson = <A>(
     const { server, execute } = yield* Glimpse;
     const response = yield* execute(request);
     const json = yield* response.json.pipe(
-      Effect.mapError(() => unexpected(server, `${request.path} sent no JSON`)),
+      Effect.mapError(
+        bodyFailure(server, () =>
+          unexpected(server, `${request.path} sent no JSON`),
+        ),
+      ),
     );
     return yield* Schema.decodeUnknownEffect(schema)(json).pipe(
       Effect.mapError((error) =>
