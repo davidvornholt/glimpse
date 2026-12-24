@@ -27,25 +27,26 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * The camera preview, whose bounds are also what a photo shows. CameraX
+ * The camera preview, whose bounds are also what a photo shows, bound to
+ * [lifecycleOwner] while [active]. CameraX
  * handles pinch to zoom and tap to focus itself; this draws the focus ring
  * and turns a horizontal swipe into a change of mode.
  */
 @Composable
 fun Viewfinder(
     controller: LifecycleCameraController,
+    lifecycleOwner: LifecycleOwner,
     active: Boolean,
     onPreviewView: (PreviewView) -> Unit,
     onSwipe: (forward: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(controller, lifecycleOwner, active) {
         if (active) controller.bindToLifecycle(lifecycleOwner)
         onDispose { controller.unbind() }

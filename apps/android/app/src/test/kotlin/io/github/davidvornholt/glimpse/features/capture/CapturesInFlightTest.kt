@@ -1,6 +1,7 @@
 package io.github.davidvornholt.glimpse.features.capture
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -27,5 +28,17 @@ class CapturesInFlightTest {
         captures.end("a")
         captures.end("a")
         assertTrue(captures.keepCameraOn(inFront = false))
+    }
+
+    @Test
+    fun `tells when the first photo begins and when the last one ends`() {
+        val changes = mutableListOf<Boolean>()
+        val captures = CapturesInFlight { changes += it }
+        captures.begin("a")
+        captures.begin("b")
+        captures.end("a")
+        captures.end("a")
+        captures.end("b")
+        assertEquals(listOf(true, false), changes)
     }
 }
