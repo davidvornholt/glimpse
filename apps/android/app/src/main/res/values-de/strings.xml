@@ -95,6 +95,7 @@
     <string name="viewer_add_note">Notiz hinzufügen</string>
     <string name="viewer_edit_note">Notiz bearbeiten</string>
     <string name="viewer_note_title">Notiz</string>
+    <string name="viewer_note_photo_gone">Dieses Foto wurde gelöscht, deshalb kann die Notiz nicht gespeichert werden.</string>
     <string name="viewer_retry">Upload wiederholen</string>
     <string name="viewer_hide_controls">Bedienelemente ausblenden</string>
     <string name="viewer_show_controls">Bedienelemente einblenden</string>
