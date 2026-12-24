@@ -1,11 +1,11 @@
 import process from 'node:process';
 import { BunServices } from '@effect/platform-bun';
 import { Console, DateTime, Effect } from 'effect';
-import { CliError, CliOutput, Command } from 'effect/cli';
+import { CliOutput, Command } from 'effect/cli';
 import packageJson from '../../package.json' with { type: 'json' };
 import { login, logout, status } from './account-commands.ts';
 import { devices, pair } from './device-commands.ts';
-import { type ReportedError, report } from './output.ts';
+import { report, reported } from './output.ts';
 import {
   deletePhotos,
   download,
@@ -82,20 +82,6 @@ export const commandLine = (argv: ReadonlyArray<string>) => {
   }
   const operands = rest[0] === '--' ? rest.slice(1) : rest;
   return [group, command, ...flags, '--', ...operands];
-};
-
-/**
- * What a failure is reported as. The server's refusals carry the server's
- * own tag, such as NotFound, so they read the same as in the API.
- */
-export const reported = (error: unknown): ReportedError => {
-  if (CliError.isCliError(error)) {
-    return { _tag: 'UsageError', message: error.message };
-  }
-  const failure = error as ReportedError & { readonly tag?: string };
-  return failure._tag === 'ServerRejected' && failure.tag !== undefined
-    ? { _tag: failure.tag, message: failure.message }
-    : failure;
 };
 
 // The CLI library prints a command's help to stdout before it fails on a
