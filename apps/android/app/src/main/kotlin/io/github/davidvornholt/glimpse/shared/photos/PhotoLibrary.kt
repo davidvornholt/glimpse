@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -101,6 +102,7 @@ class PhotoLibrary(
             }
         }
         scope.launch { feed.lists.collect { removeDeleted(it) } }
+        scope.launch { feed.connection.filter { it == Connection.Live }.collect { retryWaiting() } }
         scope.launch {
             captures.recoverCameras(::addCapture, ::cancelCapture)
             captures.prune()
@@ -479,6 +481,20 @@ class PhotoLibrary(
         captures.records.value.values
             .filter { it.failure != null && !it.deletedOnServer }
             .forEach { failed -> captures.update(failed.id) { it.copy(failure = null, registrations = 0) } }
+    }
+
+    /**
+     * Starts the uploads and deletes that wait out a pause after a failed try, because the server
+     * answers again. They would otherwise wait for up to five hours, for example after the phone
+     * had internet but no way to the server.
+     */
+    private suspend fun retryWaiting() {
+        val session = sessions.currentSession() ?: return
+        captures.load()
+        captures.records.value.values
+            .filter { !it.isDone && it.failure == null }
+            .forEach { uploads.retryNow(it.id) }
+        deletes.retryNow(session.server)
     }
 
     /** Queues every unfinished upload that has no work, such as those that waited while the phone was unpaired. */

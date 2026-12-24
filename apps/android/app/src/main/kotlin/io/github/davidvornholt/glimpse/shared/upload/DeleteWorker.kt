@@ -20,6 +20,7 @@ import io.github.davidvornholt.glimpse.shared.settings.SessionState
 import io.github.davidvornholt.glimpse.shared.settings.SessionStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.time.Duration
 
@@ -49,17 +50,40 @@ class DeleteScheduler(
         id: String,
         server: String,
     ) {
-        val request =
-            OneTimeWorkRequestBuilder<DeleteWorker>()
-                .setInputData(workDataOf(DeleteWorker.KEY_ID to id, DeleteWorker.KEY_SERVER to server))
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofSeconds(10))
-                .addTag(TAG)
-                .addTag(serverTag(server))
-                .addTag(PHOTO_TAG + id)
-                .build()
-        workManager.enqueueUniqueWork("delete-$server-$id", ExistingWorkPolicy.KEEP, request).await()
+        workManager.enqueueUniqueWork(name(id, server), ExistingWorkPolicy.KEEP, request(id, server)).await()
     }
+
+    /**
+     * Starts the deletes on [server] that wait out the pause after a failed try at once, for when
+     * the server answers again. WorkManager doubles that pause up to five hours and nothing else
+     * shortens it.
+     */
+    suspend fun retryNow(server: String) {
+        val serverTag = serverTag(server)
+        workManager
+            .getWorkInfosByTagFlow(TAG)
+            .first()
+            .filter { it.isBackingOff && serverTag in it.tags }
+            .mapNotNull { work -> work.tags.firstOrNull { it.startsWith(PHOTO_TAG) }?.removePrefix(PHOTO_TAG) }
+            .forEach { id -> workManager.enqueueUniqueWork(name(id, server), ExistingWorkPolicy.REPLACE, request(id, server)).await() }
+    }
+
+    private fun request(
+        id: String,
+        server: String,
+    ) = OneTimeWorkRequestBuilder<DeleteWorker>()
+        .setInputData(workDataOf(DeleteWorker.KEY_ID to id, DeleteWorker.KEY_SERVER to server))
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofSeconds(10))
+        .addTag(TAG)
+        .addTag(serverTag(server))
+        .addTag(PHOTO_TAG + id)
+        .build()
+
+    private fun name(
+        id: String,
+        server: String,
+    ) = "delete-$server-$id"
 
     private fun serverTag(server: String) = "delete-server:" + PairingLink.normalizeServer(server, allowCleartext = true)
 
