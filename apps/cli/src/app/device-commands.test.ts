@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
+import { join } from 'node:path';
 import { parsePairingLink } from '@glimpse/api/pairing-link';
-import { pairPhone, testOrigin } from '@glimpse/server/testing';
+import {
+  pairPhone,
+  startTestServer,
+  testOrigin,
+} from '@glimpse/server/testing';
 import { Option } from 'effect';
 import {
   allPrinted,
   failureOf,
   fixture,
+  run,
   runOk,
   setUp,
   tearDown,
@@ -59,6 +65,38 @@ describe('glimpse devices', () => {
     expect(me.status).toBe(401);
     const again = await failureOf('devices', 'remove', device.id);
     expect(again.tag).toBe('NotFound');
+  });
+
+  // Servers handed out such ids before they stopped, so phones paired then
+  // still have one. This one holds an `h`, which the CLI library would take
+  // for --help and then exit as if it had worked.
+  it('unpairs a phone whose id starts with a hyphen', async () => {
+    const { token, device } = await pairPhone(fixture.server);
+    const id = '-Xh3FcQLFNfkPz_0';
+    const { dataDirectory } = fixture.server;
+    await fixture.server.stop();
+    const devices = join(dataDirectory, 'devices.json');
+    const saved = await Bun.file(devices).text();
+    await Bun.write(devices, saved.replace(device.id, id));
+    fixture.server = await startTestServer({ dataDirectory });
+
+    expect(await runOk('devices', 'remove', id)).toEqual({ removed: id });
+    const me = await fixture.server.fetch('/v1/me', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.status).toBe(401);
+  });
+
+  it('refuses a mistyped id that starts with a hyphen instead of showing help', async () => {
+    const failure = await failureOf('devices', 'remove', '-h3x');
+    expect(failure.tag).toBe('NotFound');
+  });
+
+  it('still shows the help of devices remove', async () => {
+    expect(await run('devices', 'remove', '--help')).toMatchObject({
+      _tag: 'Success',
+    });
+    expect(fixture.sent).toEqual([]);
   });
 
   it('refuses what is not a device id', async () => {

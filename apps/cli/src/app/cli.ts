@@ -34,6 +34,44 @@ export const glimpse = root.pipe(
   ]),
 );
 
+// The flags `devices remove` takes, all of them the CLI library's own.
+const libraryFlags = new Set([
+  '-h',
+  '--help',
+  '-v',
+  '--version',
+  '--wizard',
+  '--completions',
+  '--log-level',
+]);
+
+/**
+ * The arguments, with `--` put before a phone id that starts with `-`, which
+ * the CLI library would otherwise read as options and could even answer with
+ * its help. Phones paired before the server stopped handing out such ids
+ * still have one. `devices remove` takes no flags of its own, so anything
+ * after it that starts with `-` and isn't one of the library's flags is the id.
+ */
+export const commandLine = (argv: ReadonlyArray<string>) => {
+  const command = argv.findIndex(
+    (arg, index) => arg === 'devices' && argv[index + 1] === 'remove',
+  );
+  if (command === -1) {
+    return argv;
+  }
+  const start = command + 2;
+  const id = argv.findIndex(
+    (arg, index) =>
+      index >= start &&
+      (arg === '--' ||
+        (arg.startsWith('-') && !libraryFlags.has(arg.split('=')[0] ?? ''))),
+  );
+  if (id === -1 || argv[id] === '--') {
+    return argv;
+  }
+  return [...argv.slice(0, id), '--', ...argv.slice(id)];
+};
+
 /**
  * What a failure is reported as. The server's refusals carry the server's
  * own tag, such as NotFound, so they read the same as in the API.
@@ -65,7 +103,7 @@ const program = Effect.gen(function* () {
   return yield* Command.runWith(glimpse, {
     version: packageJson.version,
     renderErrors: false,
-  })(process.argv.slice(2)).pipe(
+  })(commandLine(process.argv.slice(2))).pipe(
     Effect.provideService(CliOutput.Formatter, {
       ...formatter,
       formatHelpDoc: (doc) => {

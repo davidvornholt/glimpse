@@ -20,7 +20,7 @@ import {
 } from 'effect';
 import { Command } from 'effect/cli';
 import { FetchHttpClient } from 'effect/http';
-import { glimpse } from './cli.ts';
+import { commandLine, glimpse } from './cli.ts';
 
 export type Sent = {
   readonly method: string;
@@ -80,7 +80,7 @@ export const runtimeDirectory = () => join(fixture.home, 'runtime');
 
 export const run = (...args: ReadonlyArray<string>) =>
   Effect.runPromise(
-    Command.runWith(glimpse, { version: 'test' })(args).pipe(
+    Command.runWith(glimpse, { version: 'test' })(commandLine(args)).pipe(
       // The token arrives piped in, as from `glimpse login < token-file`.
       Effect.provide(
         Stdio.layerTest({
