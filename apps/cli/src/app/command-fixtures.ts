@@ -41,7 +41,9 @@ export const fixture = {
   /** Changes the file system the commands see, such as to take away hard links. */
   fileSystem: (fs: FileSystem.FileSystem) => fs,
   /** Answers a request in place of the server, such as with a proxy's error. */
-  intercept: (_request: Request): Response | undefined => undefined,
+  intercept: (
+    _request: Request,
+  ): Promise<Response | undefined> | Response | undefined => undefined,
 };
 
 const unknownServer = 599;
@@ -63,7 +65,9 @@ const fetchFromTestServer = (async (
   if (url.origin !== testOrigin) {
     return new Response('unknown server', { status: unknownServer });
   }
-  return fixture.intercept(request) ?? (await fixture.server.fetch(request));
+  return (
+    (await fixture.intercept(request)) ?? (await fixture.server.fetch(request))
+  );
 }) as typeof globalThis.fetch;
 
 let stdout: ReturnType<typeof SpyOn> | undefined;

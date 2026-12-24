@@ -17,32 +17,50 @@ const maxTimeout = 600;
 const defaultSettle = 5;
 const maxSettle = 30;
 const defaultSince = '5m';
-const previewConcurrency = 4;
+const requestConcurrency = 4;
+
+const concurrently = { concurrency: requestConcurrency };
 
 /**
- * A photo the wait returned, with the path of its preview, or with `error`
- * when the preview could not be saved, so one failed preview doesn't hide the
- * photos whose previews were saved and therefore count as viewed. The record
- * is read again afterwards, because the user often adds the note, and the
- * phone the original, while the wait listens for more photos.
+ * The photos the wait returned, each with the path of its preview, or with
+ * `error` when the preview could not be saved, so one failed preview doesn't
+ * hide the photos whose previews were saved and therefore count as viewed.
+ * The records are read again once every preview is saved, because the user
+ * often adds the note, and the phone the original, while the wait listens
+ * for more photos and while the previews download.
  */
-const withPreview = (photo: Photo) =>
+const withPreviews = (photos: ReadonlyArray<Photo>) =>
   Effect.gen(function* () {
-    const preview = yield* savePreview(photo.id).pipe(Effect.result);
-    const latest = yield* getPhoto(photo.id).pipe(
-      Effect.orElseSucceed(() => photo),
+    const saved = yield* Effect.forEach(
+      photos,
+      (photo) =>
+        savePreview(photo.id).pipe(
+          Effect.result,
+          Effect.map((preview) => ({ photo, preview })),
+        ),
+      concurrently,
     );
-    return Result.match(preview, {
-      onSuccess: (path) => ({ ...photoJson(latest), preview: path }),
-      onFailure: (failure) => {
-        const { _tag, message } = reported(failure);
-        return {
-          ...photoJson(latest),
-          preview: null,
-          error: { tag: _tag, message },
-        };
-      },
-    });
+    return yield* Effect.forEach(
+      saved,
+      ({ photo, preview }) =>
+        getPhoto(photo.id).pipe(
+          Effect.orElseSucceed(() => photo),
+          Effect.map((latest) =>
+            Result.match(preview, {
+              onSuccess: (path) => ({ ...photoJson(latest), preview: path }),
+              onFailure: (failure) => {
+                const { _tag, message } = reported(failure);
+                return {
+                  ...photoJson(latest),
+                  preview: null,
+                  error: { tag: _tag, message },
+                };
+              },
+            }),
+          ),
+        ),
+      concurrently,
+    );
   });
 
 export const wait = Command.make(
@@ -90,10 +108,7 @@ export const wait = Command.make(
               next: `No photo arrived in ${options.timeoutSeconds} s. To keep waiting without missing one, run: glimpse wait --since ${options.after}`,
             };
           }
-          const withPreviews = yield* Effect.forEach(photos, withPreview, {
-            concurrency: previewConcurrency,
-          });
-          return { photos: withPreviews, timedOut: false };
+          return { photos: yield* withPreviews(photos), timedOut: false };
         }),
     ),
 ).pipe(

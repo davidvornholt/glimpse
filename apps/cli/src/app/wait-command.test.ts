@@ -82,10 +82,37 @@ describe('glimpse wait', () => {
     ]);
   });
 
+  it('uses one waiter for all its requests', async () => {
+    await runOk('wait', '--timeout', '0');
+    const waiters = new Set(
+      waitRequests().map((sent) =>
+        new URL(sent.path, 'https://x').searchParams.get('waiter'),
+      ),
+    );
+    expect(waiters.size).toBe(1);
+  });
+
+  it('refuses a timeout over ten minutes', async () => {
+    const failure = await failureOf('wait', '--timeout', '601');
+    expect(failure._tag).toBe('InvalidInput');
+  });
+});
+
+/** Saves a note on a photo the way the phone does, and gives the status. */
+const addNote = async (id: string, note: string) =>
+  (
+    await fixture.server.fetch(`/v1/photos/${id}`, {
+      method: 'PATCH',
+      headers: { ...bearer(phone), 'content-type': 'application/json' },
+      body: JSON.stringify({ note }),
+    })
+  ).status;
+
+describe('glimpse wait, while previews download', () => {
   it('returns the other photos when one preview fails, and which one failed', async () => {
-    for (const id of [first, second, third]) {
-      await sendPhoto(fixture.server, phone, id);
-    }
+    await sendPhoto(fixture.server, phone, first);
+    await sendPhoto(fixture.server, phone, second);
+    await sendPhoto(fixture.server, phone, third);
     fixture.intercept = (request) =>
       new URL(request.url).pathname === `/v1/photos/${second}/preview`
         ? new Response('bad gateway', { status: badGateway })
@@ -114,30 +141,36 @@ describe('glimpse wait', () => {
     await Bun.sleep(100);
     await sendPhoto(fixture.server, phone, first);
     await Bun.sleep(300);
-    const noted = await fixture.server.fetch(`/v1/photos/${first}`, {
-      method: 'PATCH',
-      headers: { ...bearer(phone), 'content-type': 'application/json' },
-      body: JSON.stringify({ note: 'what is this part?' }),
-    });
-    expect(noted.status).toBe(200);
+    expect(await addNote(first, 'what is this part?')).toBe(200);
     const output = await waiting;
     expect(output.photos).toMatchObject([
       { id: first, note: 'what is this part?', preview: previewOf(first) },
     ]);
   });
 
-  it('uses one waiter for all its requests', async () => {
-    await runOk('wait', '--timeout', '0');
-    const waiters = new Set(
-      waitRequests().map((sent) =>
-        new URL(sent.path, 'https://x').searchParams.get('waiter'),
-      ),
-    );
-    expect(waiters.size).toBe(1);
-  });
-
-  it('refuses a timeout over ten minutes', async () => {
-    const failure = await failureOf('wait', '--timeout', '601');
-    expect(failure._tag).toBe('InvalidInput');
+  it('includes a note the user adds while another preview downloads', async () => {
+    await sendPhoto(fixture.server, phone, first);
+    await sendPhoto(fixture.server, phone, second);
+    let previewRequested: () => void = () => undefined;
+    const slowPreview = new Promise<void>((resolve) => {
+      previewRequested = resolve;
+    });
+    fixture.intercept = async (request) => {
+      if (new URL(request.url).pathname !== `/v1/photos/${second}/preview`) {
+        return;
+      }
+      previewRequested();
+      await Bun.sleep(300);
+      return fixture.server.fetch(request);
+    };
+    const waiting = runOk('wait', '--settle', '0');
+    await slowPreview;
+    await Bun.sleep(50);
+    expect(await addNote(first, 'and this one?')).toBe(200);
+    const output = await waiting;
+    expect(output.photos).toMatchObject([
+      { id: first, note: 'and this one?', preview: previewOf(first) },
+      { id: second, preview: previewOf(second) },
+    ]);
   });
 });
