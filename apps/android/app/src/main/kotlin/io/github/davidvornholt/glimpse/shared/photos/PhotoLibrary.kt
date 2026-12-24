@@ -26,6 +26,7 @@ import io.github.davidvornholt.glimpse.shared.upload.UploadScheduler
 import io.github.davidvornholt.glimpse.shared.upload.deletionSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,7 +106,8 @@ class PhotoLibrary(
             }
         }
         scope.launch { feed.lists.collect { removeDeleted(it) } }
-        scope.launch {
+        // Subscribed at once, because the feed doesn't replay a connection that came before.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             feed.reached.collect {
                 try {
                     retryWaiting()
