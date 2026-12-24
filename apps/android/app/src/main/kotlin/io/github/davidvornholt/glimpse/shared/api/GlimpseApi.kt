@@ -322,6 +322,7 @@ class GlimpseApi(
         return ApiException(response.code, tag, detail?.message ?: "The server answered ${response.code}")
     }
 
+    /** The tag for an error without Glimpse's body. A 413 gets none, as [ApiException.isTransient] explains. */
     private fun tagFor(status: Int): ApiErrorTag =
         when (status) {
             400 -> ApiErrorTag.InvalidRequest
@@ -329,7 +330,6 @@ class GlimpseApi(
             403 -> ApiErrorTag.Forbidden
             404 -> ApiErrorTag.NotFound
             409 -> ApiErrorTag.Conflict
-            // Not 413: see ApiException.isTransient.
             in 500..599 -> ApiErrorTag.ServerError
             else -> ApiErrorTag.Unknown
         }
