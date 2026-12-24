@@ -67,24 +67,51 @@ describe('glimpse devices', () => {
     expect(again.tag).toBe('NotFound');
   });
 
-  // Servers handed out such ids before they stopped, so phones paired then
-  // still have one. This one holds an `h`, which the CLI library would take
-  // for --help and then exit as if it had worked.
-  it('unpairs a phone whose id starts with a hyphen', async () => {
+  // The id holds an `h`, which the CLI library would take for --help and
+  // then exit as if it had worked.
+  const hyphenId = '-Xh3FcQLFNfkPz_0';
+
+  const pairWithHyphenId = async () => {
     const { token, device } = await pairPhone(fixture.server);
-    const id = '-Xh3FcQLFNfkPz_0';
     const { dataDirectory } = fixture.server;
     await fixture.server.stop();
     const devices = join(dataDirectory, 'devices.json');
     const saved = await Bun.file(devices).text();
-    await Bun.write(devices, saved.replace(device.id, id));
+    await Bun.write(devices, saved.replace(device.id, hyphenId));
     fixture.server = await startTestServer({ dataDirectory });
+    return token;
+  };
 
-    expect(await runOk('devices', 'remove', id)).toEqual({ removed: id });
-    const me = await fixture.server.fetch('/v1/me', {
-      headers: { authorization: `Bearer ${token}` },
+  const tokenWorks = async (token: string) =>
+    (
+      await fixture.server.fetch('/v1/me', {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    ).ok;
+
+  it('unpairs a phone whose id starts with a hyphen', async () => {
+    const token = await pairWithHyphenId();
+    expect(await runOk('devices', 'remove', hyphenId)).toEqual({
+      removed: hyphenId,
     });
-    expect(me.status).toBe(401);
+    expect(await tokenWorks(token)).toBe(false);
+  });
+
+  it.each([
+    [['devices', '--log-level', 'info', 'remove', hyphenId]],
+    [['devices', 'remove', hyphenId, '--log-level=info']],
+  ])('unpairs it with a library flag around the id: %p', async (args) => {
+    const token = await pairWithHyphenId();
+    expect(await runOk(...args)).toEqual({ removed: hyphenId });
+    expect(await tokenWorks(token)).toBe(false);
+  });
+
+  it('unpairs it after an explicit --', async () => {
+    const token = await pairWithHyphenId();
+    expect(await runOk('devices', 'remove', '--', hyphenId)).toEqual({
+      removed: hyphenId,
+    });
+    expect(await tokenWorks(token)).toBe(false);
   });
 
   it('refuses a mistyped id that starts with a hyphen instead of showing help', async () => {
@@ -92,10 +119,11 @@ describe('glimpse devices', () => {
     expect(failure.tag).toBe('NotFound');
   });
 
-  it('still shows the help of devices remove', async () => {
-    expect(await run('devices', 'remove', '--help')).toMatchObject({
-      _tag: 'Success',
-    });
+  it.each([
+    [['devices', 'remove', '--help']],
+    [['devices', 'remove', hyphenId, '-h']],
+  ])('still shows the help of devices remove: %p', async (args) => {
+    expect(await run(...args)).toMatchObject({ _tag: 'Success' });
     expect(fixture.sent).toEqual([]);
   });
 
