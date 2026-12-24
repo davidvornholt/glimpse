@@ -85,6 +85,9 @@ fun Viewfinder(
         AndroidView(
             factory = { context ->
                 PreviewView(context).apply {
+                    // A TextureView, whose surface outlives the window. The default SurfaceView loses its surface when
+                    // the user leaves the app, which stops the preview frames that a flash photo still waits for.
+                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     scaleType = PreviewView.ScaleType.FILL_CENTER
                     this.controller = controller
                     onPreviewView(this)
