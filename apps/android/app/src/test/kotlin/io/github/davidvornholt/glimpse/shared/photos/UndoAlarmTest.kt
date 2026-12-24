@@ -17,8 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
-// The test application, because Glimpse's own would build the whole app graph.
-@Config(sdk = [Config.NEWEST_SDK], application = android.app.Application::class)
+@Config(sdk = [Config.NEWEST_SDK])
 class UndoAlarmTest {
     @get:Rule val folder = TemporaryFolder()
     private val context = RuntimeEnvironment.getApplication()

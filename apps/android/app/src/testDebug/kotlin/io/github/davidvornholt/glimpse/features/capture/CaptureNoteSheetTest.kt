@@ -1,9 +1,12 @@
 package io.github.davidvornholt.glimpse.features.capture
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -24,38 +27,71 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The camera's note sheet, through a rotation and in a landscape window too short for it. */
+/**
+ * The camera's note sheet, through a rotation and in a landscape window too
+ * short for it. Debug only, because only the debug manifest declares the
+ * activity that Compose tests start.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Config.NEWEST_SDK], qualifiers = "w640dp-h280dp-land")
 class CaptureNoteSheetTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val older = photo("01KAB3XQ8Z7Y6W5V4T3S2R1Q0P", note = "Earlier note")
     private val saved = mutableListOf<Triple<NoteTarget, String?, String?>>()
 
     @Test
     fun `keeps the text, the choice and the photo through a rotation`() {
-        val older = photo("01KAB3XQ8Z7Y6W5V4T3S2R1Q0P", note = "Earlier note")
-        var todays by mutableStateOf(listOf(older))
+        var photos by mutableStateOf(listOf(older))
         StateRestorationTester(compose).run {
-            setContent {
-                CaptureNoteSheet(
-                    pendingNote = null,
-                    todays = todays,
-                    onDismiss = {},
-                    onSave = { target, last, note -> saved += Triple(target, last?.id, note) },
-                )
-            }
-            compose.onNodeWithText("Last photo").performClick()
-            compose.onNode(hasSetTextAction()).performTextInput(" and the date")
+            setContent { Sheet(photos) }
+            writeForLastPhoto()
             // A photo taken while the sheet was open isn't the one it is for.
-            todays = listOf(photo("01KAB3XQ8Z7Y6W5V4T3S2R1Q0Q", note = null), older)
+            photos = listOf(photo("01KAB3XQ8Z7Y6W5V4T3S2R1Q0Q", note = null), older)
 
             emulateSavedInstanceStateRestore()
         }
 
         compose.onNodeWithText("Last photo").assertIsSelected()
         compose.onNodeWithText("Earlier note and the date").assertIsDisplayed()
+        saveAndExpectNoteForOlder()
+    }
+
+    @Test
+    fun `holds back Save until the photo is loaded again`() {
+        var photos by mutableStateOf(listOf(older))
+        StateRestorationTester(compose).run {
+            setContent { Sheet(photos) }
+            writeForLastPhoto()
+            // Android restarted the app, and the gallery hasn't loaded yet.
+            photos = emptyList()
+
+            emulateSavedInstanceStateRestore()
+        }
+
+        compose.onNodeWithText("Save").performScrollTo().assertIsNotEnabled()
+        photos = listOf(older)
+        compose.onNodeWithText("Save").assertIsEnabled()
+        saveAndExpectNoteForOlder()
+    }
+
+    @Composable
+    private fun Sheet(photos: List<GalleryItem>) {
+        CaptureNoteSheet(
+            pendingNote = null,
+            photos = photos,
+            onDismiss = {},
+            onSave = { target, last, note -> saved += Triple(target, last?.id, note) },
+        )
+    }
+
+    private fun writeForLastPhoto() {
+        compose.onNodeWithText("Last photo").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(" and the date")
+    }
+
+    private fun saveAndExpectNoteForOlder() {
         compose
             .onNodeWithText("Save")
             .performScrollTo()

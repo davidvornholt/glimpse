@@ -114,7 +114,8 @@ fun NoteField(
 /**
  * A sheet for writing or changing a note. [header] goes between the title
  * and the field, for choosing which photo the note is for; it gets the
- * field's text so it can swap in that photo's note.
+ * field's text so it can swap in that photo's note. [saveEnabled] false
+ * keeps the draft but holds back Save, as while that photo isn't there.
  */
 @Composable
 fun NoteSheet(
@@ -123,6 +124,7 @@ fun NoteSheet(
     onDismiss: () -> Unit,
     onSave: (String?) -> Unit,
     header: (@Composable (TextFieldState) -> Unit)? = null,
+    saveEnabled: Boolean = true,
 ) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
@@ -146,7 +148,7 @@ fun NoteSheet(
                 TextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.action_cancel)) }
                 Button(
                     onClick = { close { onSave(trimmed.ifEmpty { null }) } },
-                    enabled = trimmed.isNotEmpty() || removes,
+                    enabled = saveEnabled && (trimmed.isNotEmpty() || removes),
                 ) {
                     Text(stringResource(if (removes) R.string.note_remove else R.string.note_save))
                 }

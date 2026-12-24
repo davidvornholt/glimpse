@@ -86,7 +86,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = false
-        // Compose tests under Robolectric start the test activity from the merged debug manifest.
+        // Robolectric reads the merged manifest, which declares the activity Compose tests start.
         unitTests.isIncludeAndroidResources = true
     }
 }

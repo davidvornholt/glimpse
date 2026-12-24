@@ -365,7 +365,7 @@ fun CaptureScreen(
     if (noteSheetOpen) {
         CaptureNoteSheet(
             pendingNote = settings.pendingNote,
-            todays = todays,
+            photos = snapshot.items,
             onDismiss = { noteSheetOpen = false },
             onSave = { target, last, note ->
                 noteSheetOpen = false

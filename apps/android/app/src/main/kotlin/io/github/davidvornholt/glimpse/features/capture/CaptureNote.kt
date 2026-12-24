@@ -35,27 +35,31 @@ import androidx.compose.ui.unit.dp
 import io.github.davidvornholt.glimpse.R
 import io.github.davidvornholt.glimpse.shared.photos.GalleryItem
 import io.github.davidvornholt.glimpse.shared.ui.NoteSheet
+import io.github.davidvornholt.glimpse.shared.ui.localDate
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 
 /** Which photo a note from the camera goes with. */
 enum class NoteTarget { Next, Last }
 
 /**
  * Writes a note for the next photo, which waits until the shutter, or
- * changes the last of [todays] photos' note. Right after a photo, it starts
- * on that one. [onSave] gets the last photo the sheet opened on.
+ * changes the note of today's last photo among [photos], newest first.
+ * Right after a photo, it starts on that one. [onSave] gets the last photo
+ * the sheet opened on.
  */
 @Composable
 fun CaptureNoteSheet(
     pendingNote: String?,
-    todays: List<GalleryItem>,
+    photos: List<GalleryItem>,
     onDismiss: () -> Unit,
     onSave: (NoteTarget, GalleryItem?, String?) -> Unit,
 ) {
-    // The sheet stays on the photo it opened on, even when another one arrives meanwhile.
-    val lastId by rememberSaveable { mutableStateOf(todays.firstOrNull()?.id) }
-    val last = todays.firstOrNull { it.id == lastId }
+    // The sheet stays on the photo it opened on, even when another one arrives meanwhile or the day ends.
+    val lastId by rememberSaveable { mutableStateOf(photos.firstOrNull { it.sentAt.localDate() == LocalDate.now() }?.id) }
+    // Missing while the gallery loads after Android restarted the app, which can restore the sheet on Last.
+    val last = photos.firstOrNull { it.id == lastId }
     var target by rememberSaveable {
         val recent = last != null && Duration.between(last.takenAt, Instant.now()) < RECENT
         mutableStateOf(if (pendingNote == null && recent) NoteTarget.Last else NoteTarget.Next)
@@ -66,6 +70,7 @@ fun CaptureNoteSheet(
         initial = noteFor(target),
         onDismiss = onDismiss,
         onSave = { onSave(target, last, it) },
+        saveEnabled = target == NoteTarget.Next || last != null,
         header = { text ->
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 NoteTarget.entries.forEachIndexed { index, option ->
