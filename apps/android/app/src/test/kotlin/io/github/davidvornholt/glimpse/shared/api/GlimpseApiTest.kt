@@ -256,10 +256,23 @@ class GlimpseApiTest {
             server.enqueue(MockResponse.Builder().code(502).build())
 
             assertEquals(ApiErrorTag.Conflict, assertFailsWith<ApiException> { api.delete(TEST_PHOTO_ID) }.tag)
-            assertEquals(ApiErrorTag.TooLarge, assertFailsWith<ApiException> { api.delete(TEST_PHOTO_ID) }.tag)
+            val proxyLimit = assertFailsWith<ApiException> { api.delete(TEST_PHOTO_ID) }
+            assertEquals(ApiErrorTag.Unknown, proxyLimit.tag)
+            assertTrue(proxyLimit.isTransient)
             val gateway = assertFailsWith<ApiException> { api.delete(TEST_PHOTO_ID) }
             assertEquals(ApiErrorTag.ServerError, gateway.tag)
             assertTrue(gateway.isTransient)
+        }
+
+    @Test
+    fun `takes the server's own size limit for good`() =
+        runTest {
+            server.enqueue(error(413, "TooLarge"))
+
+            val error = assertFailsWith<ApiException> { api.delete(TEST_PHOTO_ID) }
+
+            assertEquals(ApiErrorTag.TooLarge, error.tag)
+            assertFalse(error.isTransient)
         }
 
     @Test

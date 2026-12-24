@@ -28,6 +28,23 @@ docker run --detach --name glimpse \
 
 Put it behind a reverse proxy that serves HTTPS at `GLIMPSE_PUBLIC_URL`, ideally reachable only from your own devices, such as over a VPN. Phones scan that address from the pairing code, so it must be the one they can reach.
 
+The proxy must accept request bodies up to 50 MiB, because that is the largest original a phone sends, and its read timeout must be above 30 seconds, because that is how long one `glimpse wait` request can stay quiet. nginx's default of 60 seconds is enough, but it accepts only 1 MiB bodies unless you raise `client_max_body_size`. Until the proxy accepts the original, the phone keeps it and tries again later. For nginx:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name glimpse.example.com;
+    ssl_certificate /etc/ssl/glimpse.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/glimpse.example.com/privkey.pem;
+
+    client_max_body_size 50m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8787;
+    }
+}
+```
+
 ## Install the CLI
 
 With Nix, the flake's default package installs `glimpse` and puts the skill in `share/glimpse/skills`. Link the skill to where your agent finds skills, such as `~/.agents/skills`:

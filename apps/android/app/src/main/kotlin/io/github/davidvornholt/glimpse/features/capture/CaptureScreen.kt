@@ -301,7 +301,13 @@ fun CaptureScreen(
                     setMode(next)
                 }
             },
-            modifier = Modifier.fillMaxSize().onGloballyPositioned { viewfinderBounds = it.boundsInRoot().translate(-origin) },
+            // The preview ends where the inbox bar begins. CameraX crops a photo to the preview, so a photo shows
+            // nothing that the bar covered.
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = contentPadding.calculateBottomPadding())
+                    .onGloballyPositioned { viewfinderBounds = it.boundsInRoot().translate(-origin) },
         )
         ViewfinderScrims()
         if (!permission.granted && settings.mode == CaptureMode.Photo) {

@@ -77,8 +77,8 @@ export const defaultPort = 8787;
 
 /**
  * How long a stopping server lets requests finish before it cuts them off.
- * Waits and event streams would otherwise hold it up for a minute or for
- * ever; the phone and the CLI retry what was cut off.
+ * Waits and event streams would otherwise hold it up for half a minute or
+ * for ever; the phone and the CLI retry what was cut off.
  */
 export const shutdownGrace = Duration.fromInputUnsafe('3 seconds');
 

@@ -29,6 +29,11 @@ class ApiException(
     val tag: ApiErrorTag,
     message: String,
 ) : Exception(message) {
-    /** Trying again later may work. */
-    val isTransient: Boolean get() = status >= 500 || status == 429 || status == 408
+    /**
+     * Trying again later may work. That includes a 413 that isn't Glimpse's
+     * own [ApiErrorTag.TooLarge], because it comes from a reverse proxy whose
+     * owner can raise its body limit.
+     */
+    val isTransient: Boolean
+        get() = status >= 500 || status == 429 || status == 408 || (status == 413 && tag != ApiErrorTag.TooLarge)
 }
