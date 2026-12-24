@@ -1,7 +1,7 @@
 import { originalExtensions, type Photo } from '@glimpse/api/photo';
 import { Effect, FileSystem, Option, Path, Stream } from 'effect';
 import { FileNotSaved } from '../../shared/errors/errors.ts';
-import { Glimpse } from '../../shared/glimpse.ts';
+import { bodyFailure, Glimpse } from '../../shared/glimpse.ts';
 import {
   entryAt,
   notSaved,
@@ -24,10 +24,13 @@ export const savePreview = Effect.fn('savePreview')(function* (id: string) {
   });
   const bytes = yield* response.arrayBuffer.pipe(
     Effect.mapError(
-      (error) =>
-        new FileNotSaved({
-          message: `${server} broke off the preview of ${id}: ${error.message}`,
-        }),
+      bodyFailure(
+        server,
+        (error) =>
+          new FileNotSaved({
+            message: `${server} broke off the preview of ${id}: ${error.message}`,
+          }),
+      ),
     ),
   );
   const directory = yield* runtimeDirectory('previews');
@@ -104,10 +107,13 @@ export const saveOriginal = Effect.fn('saveOriginal')(function* (
   yield* Effect.gen(function* () {
     yield* response.stream.pipe(
       Stream.mapError(
-        (error) =>
-          new FileNotSaved({
-            message: `${server} broke off the original of ${id}: ${error.message}`,
-          }),
+        bodyFailure(
+          server,
+          (error) =>
+            new FileNotSaved({
+              message: `${server} broke off the original of ${id}: ${error.message}`,
+            }),
+        ),
       ),
       Stream.run(fs.sink(draft, { flag: 'wx', mode: ownerOnlyFile })),
     );
@@ -119,7 +125,9 @@ export const saveOriginal = Effect.fn('saveOriginal')(function* (
     );
   }).pipe(
     Effect.mapError((error) =>
-      error._tag === 'FileNotSaved' ? error : notSaved(file)(error),
+      error._tag === 'FileNotSaved' || error._tag === 'ServerUnreachable'
+        ? error
+        : notSaved(file)(error),
     ),
     Effect.ensuring(fs.remove(draft, { force: true }).pipe(Effect.ignore)),
   );
