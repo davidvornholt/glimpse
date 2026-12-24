@@ -179,6 +179,7 @@ fun CaptureScreen(
     var noteSheetOpen by rememberSaveable { mutableStateOf(false) }
     val activity = LocalActivity.current
     val cameraLifecycle = remember(lifecycleOwner) { CameraLifecycle(lifecycleOwner.lifecycle) }
+    DisposableEffect(cameraLifecycle) { onDispose { cameraLifecycle.close() } }
     val captures =
         remember(cameraLifecycle, activity) {
             var orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

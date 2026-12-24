@@ -53,4 +53,14 @@ class CameraLifecycleTest {
         activity.lifecycle.currentState = Lifecycle.State.DESTROYED
         assertEquals(Lifecycle.State.DESTROYED, camera.lifecycle.currentState)
     }
+
+    @Test
+    fun `stays destroyed once closed, while the activity goes on`() {
+        activity.lifecycle.currentState = Lifecycle.State.RESUMED
+        camera.close()
+        assertEquals(Lifecycle.State.DESTROYED, camera.lifecycle.currentState)
+        activity.lifecycle.currentState = Lifecycle.State.CREATED
+        activity.lifecycle.currentState = Lifecycle.State.RESUMED
+        assertEquals(Lifecycle.State.DESTROYED, camera.lifecycle.currentState)
+    }
 }

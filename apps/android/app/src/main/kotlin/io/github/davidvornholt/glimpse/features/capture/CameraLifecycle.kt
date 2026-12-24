@@ -16,6 +16,7 @@ internal class CameraLifecycle(
 ) : LifecycleOwner {
     private val registry = LifecycleRegistry(this)
     private var held = false
+    private var closed = false
     private val observer = LifecycleEventObserver { _, _ -> sync() }
 
     override val lifecycle: Lifecycle get() = registry
@@ -29,8 +30,14 @@ internal class CameraLifecycle(
         sync()
     }
 
+    /** Ends this lifecycle for good, as when the camera screen leaves while the activity stays. */
+    fun close() {
+        closed = true
+        sync()
+    }
+
     private fun sync() {
-        val target = host.currentState
+        val target = if (closed) Lifecycle.State.DESTROYED else host.currentState
         val current = registry.currentState
         when {
             target == Lifecycle.State.DESTROYED -> {
