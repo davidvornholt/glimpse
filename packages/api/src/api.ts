@@ -35,8 +35,12 @@ import {
   WaitResultSchema,
 } from './photo.ts';
 
-/** The longest one `GET /v1/photos/wait` holds the request open. */
-export const maxWaitSeconds = 60;
+/**
+ * The longest, and the default time, one `GET /v1/photos/wait` holds the
+ * request open. Half of nginx's default 60 s read timeout, so a reverse proxy
+ * with common settings never cuts a quiet wait off.
+ */
+export const maxWaitSeconds = 30;
 
 const photoParams = { id: PhotoIdSchema };
 

@@ -31,7 +31,7 @@ A photo whose preview hasn't arrived after a day is deleted. Every photo is dele
 
 - `GET /v1/photos` pages through ready photos, the newest `readyAt` first. `readyAt` is unique, so the `nextCursor` cursor never skips or repeats a photo.
 - `viewedAt` is set when the owner first fetches the preview or the original. A phone fetching them doesn't count, because the phone wants to know whether an agent looked.
-- `GET /v1/photos/wait?after=<time>&timeoutSeconds=<0–60>&waiter=<id>` (owner) answers at once with the ready photos nobody has viewed that became ready after `after`, oldest first, or waits for the first such photo and then answers with all of them, or answers with none after the timeout (30 s by default, 60 s at most). The CLI repeats it until its own deadline and sends the same `waiter` each time.
+- `GET /v1/photos/wait?after=<time>&timeoutSeconds=<0–30>&waiter=<id>` (owner) answers at once with the ready photos nobody has viewed that became ready after `after`, oldest first, or waits for the first such photo and then answers with all of them, or answers with none after the timeout (30 s by default and at most, so that a reverse proxy's read timeout, 60 s in nginx, doesn't cut a quiet wait off). The CLI repeats it until its own deadline and sends the same `waiter` each time.
 
 ## Events
 

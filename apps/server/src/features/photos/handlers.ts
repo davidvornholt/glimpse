@@ -1,4 +1,4 @@
-import { GlimpseApi } from '@glimpse/api/api';
+import { GlimpseApi, maxWaitSeconds } from '@glimpse/api/api';
 import { CurrentCaller } from '@glimpse/api/caller';
 import { PhotoSchema } from '@glimpse/api/photo';
 import { DateTime, Effect, FileSystem, PubSub, Schema } from 'effect';
@@ -12,7 +12,6 @@ import { Waiters } from './waiters.ts';
 const defaultPage = 30;
 const createdStatus = 201;
 const okStatus = 200;
-const defaultWaitSeconds = 30;
 
 // A photo's images never change under its id, and only its owner sees them.
 const imageCaching = 'private, max-age=2592000, immutable';
@@ -104,7 +103,7 @@ export const PhotosLive = HttpApiBuilder.group(
           );
           yield* fresh.pipe(
             Effect.timeoutOption(
-              `${query.timeoutSeconds ?? defaultWaitSeconds} seconds`,
+              `${query.timeoutSeconds ?? maxWaitSeconds} seconds`,
             ),
           );
           return { photos: yield* store.unviewedAfter(query.after) };

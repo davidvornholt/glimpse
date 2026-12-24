@@ -329,7 +329,8 @@ class GlimpseApi(
             403 -> ApiErrorTag.Forbidden
             404 -> ApiErrorTag.NotFound
             409 -> ApiErrorTag.Conflict
-            413 -> ApiErrorTag.TooLarge
+            // Not 413: only Glimpse's own body says a photo is too large. A bare 413
+            // comes from a proxy in front of the server, whose limit can still be raised.
             in 500..599 -> ApiErrorTag.ServerError
             else -> ApiErrorTag.Unknown
         }
