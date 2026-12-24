@@ -15,7 +15,7 @@
       "outputs": [".next/**", "!.next/cache/**", ".output/**", "dist/**"]
     },
     "check-types": {
-      "dependsOn": ["build", "^build"],
+      "dependsOn": ["build", "^build", "transit"],
       "outputs": []
     },
     "dev": {
@@ -45,7 +45,7 @@
       ]
     },
     "@glimpse/android#test": {
-      "dependsOn": ["@glimpse/android#build"],
+      "dependsOn": ["@glimpse/android#build", "transit"],
       "outputs": [],
       "passThroughEnv": [
         "ANDROID_HOME",
