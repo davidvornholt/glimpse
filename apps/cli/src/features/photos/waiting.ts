@@ -29,16 +29,20 @@ type Poll = {
 };
 
 /**
+ * How long the server may hold the next request open: at most `limit`
+ * seconds, and never past the end of the wait, so the command ends on time.
+ */
+const holdSeconds = (remainingMillis: number, limit: number) =>
+  Math.max(0, Math.min(limit, Math.ceil(remainingMillis / millisPerSecond)));
+
+/**
  * Asks the server again and again, each time for at most as long as it holds
  * a request open, until a photo arrives or `until` passes.
  */
 const firstArrival = (poll: Poll): Waited =>
   Effect.gen(function* () {
     const remaining = poll.until - (yield* Clock.currentTimeMillis);
-    const timeoutSeconds = Math.max(
-      0,
-      Math.min(maxWaitSeconds, Math.ceil(remaining / millisPerSecond)),
-    );
+    const timeoutSeconds = holdSeconds(remaining, maxWaitSeconds);
     const { photos } = yield* waitOnce({ ...poll, timeoutSeconds });
     if (photos.length > 0 || remaining <= 0) {
       return photos;
@@ -57,7 +61,7 @@ const latestArrival = (photos: ReadonlyArray<Photo>, fallback: string) =>
 
 /**
  * Keeps listening while photos keep coming, each within `settleSeconds` of
- * the one before, and stops once `until` has passed.
+ * the one before, and stops at `until`, even in the middle of a settle.
  */
 const moreArrivals = (
   poll: Poll & { readonly settleSeconds: number },
@@ -68,10 +72,11 @@ const moreArrivals = (
       return found;
     }
     const after = latestArrival(found, poll.after);
+    const remaining = poll.until - (yield* Clock.currentTimeMillis);
     const { photos } = yield* waitOnce({
       after,
       waiter: poll.waiter,
-      timeoutSeconds: poll.settleSeconds,
+      timeoutSeconds: holdSeconds(remaining, poll.settleSeconds),
     });
     const known = new Set(found.map((photo) => photo.id));
     const fresh = photos.filter((photo) => !known.has(photo.id));

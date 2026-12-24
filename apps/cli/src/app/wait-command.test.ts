@@ -82,6 +82,16 @@ describe('glimpse wait', () => {
     ]);
   });
 
+  it('stops listening for more photos when the time is up', async () => {
+    await sendPhoto(fixture.server, phone, first);
+    const started = Date.now();
+    const output = await runOk('wait', '--timeout', '1', '--settle', '30');
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(output.photos.map((photo: { id: string }) => photo.id)).toEqual([
+      first,
+    ]);
+  });
+
   it('uses one waiter for all its requests', async () => {
     await runOk('wait', '--timeout', '0');
     const waiters = new Set(
