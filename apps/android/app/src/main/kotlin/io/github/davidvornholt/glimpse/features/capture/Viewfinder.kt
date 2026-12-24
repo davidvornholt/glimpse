@@ -33,9 +33,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * The camera preview, edge to edge. CameraX handles pinch to zoom and tap to
- * focus itself; this draws the focus ring and turns a horizontal swipe into
- * a change of mode.
+ * The camera preview, whose bounds are also what a photo shows. CameraX
+ * handles pinch to zoom and tap to focus itself; this draws the focus ring
+ * and turns a horizontal swipe into a change of mode.
  */
 @Composable
 fun Viewfinder(
