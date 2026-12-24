@@ -1,5 +1,13 @@
 import { AnyErrorBody } from '@glimpse/api/errors';
-import { Context, Duration, Effect, Layer, Option, Schema } from 'effect';
+import {
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Result,
+  Schema,
+} from 'effect';
 import {
   FetchHttpClient,
   HttpClient,
@@ -18,8 +26,7 @@ import {
 import { failWhenIdle, ServerWentSilent } from './idle-body.ts';
 
 /**
- * A reachable server answers within milliseconds. When packets to it are
- * lost, such as when it is reachable only over a VPN that is off, the system
+ * When packets to the server are lost, such as when it is reachable only over a VPN that is off, the system
  * would wait over two minutes, longer than an agent's shell command may take.
  * So a request fails once the server has sent nothing for this long, beyond
  * the time it may hold a request open on purpose.
@@ -81,6 +88,28 @@ const redirection = 3;
 
 const decodeErrorBody = Schema.decodeUnknownEffect(AnyErrorBody);
 
+/** A failed read of a response's body as `ServerUnreachable`, if the server went silent. */
+const silence = (server: string, error: Error) =>
+  error.cause instanceof ServerWentSilent
+    ? Option.some(
+        new ServerUnreachable({
+          message: `Could not reach ${server}: ${error.cause.message}.`,
+        }),
+      )
+    : Option.none();
+
+/**
+ * A failed read of a response's body as `ServerUnreachable` when the server
+ * went silent, or as `otherwise` when it failed for another reason.
+ */
+export const bodyFailure =
+  <E>(
+    server: string,
+    otherwise: (error: HttpClientError.HttpClientError) => E,
+  ) =>
+  (error: HttpClientError.HttpClientError): E | ServerUnreachable =>
+    Option.getOrElse(silence(server, error), () => otherwise(error));
+
 /** The failure the server's answer stands for, in the server's own words. */
 const failureFor = (
   server: string,
@@ -101,12 +130,14 @@ const failureFor = (
     }
     const body = yield* response.json.pipe(
       Effect.flatMap(decodeErrorBody),
-      Effect.option,
+      Effect.result,
     );
-    return Option.match(body, {
-      onNone: (): GlimpseFailure =>
-        unexpected(server, `HTTP ${status} without an explanation`),
-      onSome: ({ error }): GlimpseFailure =>
+    return Result.match(body, {
+      onFailure: (error): GlimpseFailure =>
+        Option.getOrElse(silence(server, error), () =>
+          unexpected(server, `HTTP ${status} without an explanation`),
+        ),
+      onSuccess: ({ error }): GlimpseFailure =>
         new ServerRejected({ tag: error.tag, message: error.message, status }),
     });
   });
@@ -118,22 +149,6 @@ const unreachable =
           message: `Could not reach ${server}: ${error.message}`,
         })
       : unexpected(server, error.message);
-
-/**
- * A failed read of a response's body as `ServerUnreachable` when the server
- * went silent, or as `otherwise` when it failed for another reason.
- */
-export const bodyFailure =
-  <E>(
-    server: string,
-    otherwise: (error: HttpClientError.HttpClientError) => E,
-  ) =>
-  (error: HttpClientError.HttpClientError): E | ServerUnreachable =>
-    error.cause instanceof ServerWentSilent
-      ? new ServerUnreachable({
-          message: `Could not reach ${server}: ${error.cause.message}.`,
-        })
-      : otherwise(error);
 
 /** The API of one server with one token, for checking a token before it is saved. */
 export const makeGlimpse = (credentials: Credentials) =>

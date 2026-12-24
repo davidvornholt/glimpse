@@ -27,12 +27,17 @@ const answersAfter = (millis: number) =>
   }) as unknown as typeof globalThis.fetch;
 
 /**
- * A fetch that answers at once and sends the parts of its body with `gapMillis`
- * between them, then stops sending and keeps the connection open when `stall`.
+ * A fetch that answers at once with `status` and sends the parts of its body
+ * with `gapMillis` between them, then stops sending and keeps the connection
+ * open when `stall`.
  */
-const sendsParts =
-  (parts: ReadonlyArray<string>, gapMillis: number, stall: boolean) =>
-  (async () => {
+const sendsParts = (
+  parts: ReadonlyArray<string>,
+  gapMillis: number,
+  stall: boolean,
+  status = 200,
+) =>
+  (() => {
     let next = 0;
     const body = new ReadableStream<Uint8Array>({
       pull: async (controller) => {
@@ -50,9 +55,12 @@ const sendsParts =
         }
       },
     });
-    return new Response(body, {
-      headers: { 'content-type': 'application/json' },
-    });
+    return Promise.resolve(
+      new Response(body, {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
   }) as unknown as typeof globalThis.fetch;
 
 const Ok = Schema.Struct({ ok: Schema.Boolean });
@@ -98,6 +106,13 @@ describe('a request to a server that goes silent', () => {
   it('fails as unreachable when the body stops arriving', async () => {
     expect(
       await requestOk(sendsParts(['{"ok":'], 0, true), photos),
+    ).toMatchObject(unreachable(`it sent nothing for ${silenceSeconds} s`));
+  });
+
+  it('fails as unreachable when an error answer stops arriving', async () => {
+    const unavailable = 503;
+    expect(
+      await requestOk(sendsParts(['{"error":'], 0, true, unavailable), photos),
     ).toMatchObject(unreachable(`it sent nothing for ${silenceSeconds} s`));
   });
 
