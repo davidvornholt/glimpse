@@ -46,7 +46,6 @@ fun Viewfinder(
     modifier: Modifier = Modifier,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
-    // The camera stops while something covers the viewfinder, which saves battery.
     DisposableEffect(controller, lifecycleOwner, active) {
         if (active) controller.bindToLifecycle(lifecycleOwner)
         onDispose { controller.unbind() }

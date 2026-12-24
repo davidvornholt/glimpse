@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { maxWaitSeconds } from '@glimpse/api/api';
 import { DateTime } from 'effect';
 import {
   bearer,
@@ -104,6 +105,14 @@ describe('waiting for a photo', () => {
     expect(await response.json()).toEqual({ photos: [] });
   });
 
+  it('holds one request no longer than a proxy allows', async () => {
+    const after = new Date().toISOString();
+    const response = await get(
+      `/v1/photos/wait?after=${after}&timeoutSeconds=31`,
+    );
+    expect(response.status).toBe(400);
+  });
+
   it('is for the owner, not a phone', async () => {
     const after = new Date().toISOString();
     const response = await server.fetch(`/v1/photos/wait?after=${after}`, {
@@ -154,7 +163,7 @@ describe('counting the agents that wait', () => {
     await server.adjustClock('1 second');
     expect(await (await first).json()).toEqual({ photos: [] });
     const cancel = new AbortController();
-    const second = wait(60, cancel.signal);
+    const second = wait(maxWaitSeconds, cancel.signal);
     await Bun.sleep(50);
     await server.adjustClock('5 seconds');
     await server.fetch(`/v1/photos/${marker}`, {

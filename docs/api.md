@@ -31,7 +31,7 @@ A photo whose preview hasn't arrived after a day is deleted. Every photo is dele
 
 - `GET /v1/photos` pages through ready photos, the newest `readyAt` first. `readyAt` is unique, so the `nextCursor` cursor never skips or repeats a photo.
 - `viewedAt` is set when the owner first fetches the preview or the original. A phone fetching them doesn't count, because the phone wants to know whether an agent looked.
-- `GET /v1/photos/wait?after=<time>&timeoutSeconds=<0–60>&waiter=<id>` (owner) answers at once with the ready photos nobody has viewed that became ready after `after`, oldest first, or waits for the first such photo and then answers with all of them, or answers with none after the timeout (30 s by default, 60 s at most). The CLI repeats it until its own deadline and sends the same `waiter` each time.
+- `GET /v1/photos/wait?after=<time>&timeoutSeconds=<0–30>&waiter=<id>` (owner) answers at once with the ready photos nobody has viewed that became ready after `after`, oldest first, or waits for the first such photo and then answers with all of them, or answers with none after the timeout (30 s by default and at most). The CLI repeats it until its own deadline and sends the same `waiter` each time.
 
 ## Events
 
@@ -45,7 +45,7 @@ A listener that falls more than 1024 events behind loses the oldest ones; it sho
 
 ## Errors
 
-Every error, including the ones the framework raises for a bad query, an unknown route, or a body too large, has the body `{"error":{"tag","message"}}`. The message is meant for the user, and clients show it as it is. Branch on the status or the tag:
+Every error, including the ones the framework raises for a bad query, an unknown route, or a body too large, has the body `{"error":{"tag","message"}}`. The message is meant for the user, and clients show it as it is. Branch on the tag, which goes with the status as below. An error without this body comes from a proxy in front of the server: a 413 without the `TooLarge` tag is the proxy's body limit, which its owner can raise, so try again later.
 
 | Status | Tag |
 | --- | --- |
