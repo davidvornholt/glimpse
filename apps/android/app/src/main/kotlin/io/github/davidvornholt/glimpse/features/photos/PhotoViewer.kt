@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -126,7 +127,9 @@ private fun ViewerContent(
     val context = LocalContext.current
     var chrome by remember { mutableStateOf(true) }
     var zoomedId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf<GalleryItem?>(null) }
+    // By id, so the note sheet survives a rotation and follows changes to the photo.
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = editingId?.let { id -> items.firstOrNull { it.id == id } }
     val back by rememberPredictiveBack(enabled = open && editing == null, onBack = onClose)
     // A restored pager index belongs to the old list. Wait until we can anchor a fresh pager by id.
     val start = viewerStart(items.indexOfFirst { it.id == currentId }, loaded)
@@ -209,7 +212,7 @@ private fun ViewerContent(
             ) {
                 ViewerBottom(
                     item = current,
-                    onNote = { editing = current },
+                    onNote = { editingId = current.id },
                     onSave = { actions.save(current) },
                     onShare = { actions.share(current, context) },
                     onDelete = { actions.delete(current) },
@@ -223,9 +226,9 @@ private fun ViewerContent(
         NoteSheet(
             title = stringResource(R.string.viewer_note_title),
             initial = item.note,
-            onDismiss = { editing = null },
+            onDismiss = { editingId = null },
             onSave = { note ->
-                editing = null
+                editingId = null
                 actions.setNote(item, note)
             },
         )
