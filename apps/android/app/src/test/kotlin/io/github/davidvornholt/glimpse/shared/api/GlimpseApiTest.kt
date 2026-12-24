@@ -352,6 +352,20 @@ class GlimpseApiTest {
 
             assertEquals(ApiErrorTag.Unauthorized, error.tag)
         }
+
+    @Test
+    fun `ends the event stream as a network failure when a web page answers`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .addHeader("Content-Type", "text/html")
+                    .body("<html><body>Sign in</body></html>")
+                    .build(),
+            )
+
+            assertFailsWith<IOException> { api.events().toList() }
+        }
 }
 
 private const val BUSY_MILLIS = 500L
