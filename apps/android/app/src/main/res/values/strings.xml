@@ -96,6 +96,7 @@
     <string name="viewer_add_note">Add note</string>
     <string name="viewer_edit_note">Edit note</string>
     <string name="viewer_note_title">Note</string>
+    <string name="viewer_note_photo_gone">This photo was deleted, so the note can’t be saved.</string>
     <string name="viewer_retry">Retry upload</string>
     <string name="viewer_hide_controls">Hide controls</string>
     <string name="viewer_show_controls">Show controls</string>

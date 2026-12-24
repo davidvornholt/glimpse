@@ -306,6 +306,7 @@ private fun PairedContent(
                         shown = viewerShown,
                         loaded = snapshot.loadedFor == session.server,
                         items = if (viewerOrigin == FILMSTRIP) todays else items,
+                        gallery = items,
                         origin = viewerOrigin,
                         currentId = viewerId,
                         onPageChange = { viewerId = it },
