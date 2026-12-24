@@ -1,5 +1,6 @@
 package io.github.davidvornholt.glimpse.shared.photos
 
+import android.util.Log
 import io.github.davidvornholt.glimpse.shared.api.ApiErrorTag
 import io.github.davidvornholt.glimpse.shared.api.ApiException
 import io.github.davidvornholt.glimpse.shared.api.GlimpseApi
@@ -89,11 +90,11 @@ class PhotoFeed(
                 return@collectLatest
             }
             if (all.value.loadedFor != session.session.server) all.value = RemotePhotos()
-            val api = apiFor(session.session)
             var backoff = FIRST_BACKOFF
             while (true) {
                 state.value = Connection.Connecting
                 try {
+                    val api = apiFor(session.session)
                     api.events().collect { event ->
                         when (event) {
                             ServerEvent.Connected -> {
@@ -119,12 +120,13 @@ class PhotoFeed(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: ApiException) {
-                    if (error.tag == ApiErrorTag.Unauthorized) {
-                        sessions.markRemoved(session.session.token)
-                        return@collectLatest
-                    }
+                    if (error.tag == ApiErrorTag.Unauthorized && removed(session.session)) return@collectLatest
                 } catch (_: IOException) {
                     // Offline or the server restarted; try again after a pause.
+                } catch (error: Exception) {
+                    // A bug, not the network. It runs in the app's scope, where it would end the app on
+                    // every start, so it goes to the log and the stream is tried again like when offline.
+                    Log.e(LOG_TAG, "The event stream failed unexpectedly", error)
                 }
                 state.value = Connection.Offline
                 waitingCount.value = 0
@@ -133,6 +135,15 @@ class PhotoFeed(
             }
         }
     }
+
+    /** Drops the pairing the server refused; false when the phone couldn't save that and should try again. */
+    private suspend fun removed(session: Session): Boolean =
+        try {
+            sessions.markRemoved(session.token)
+            true
+        } catch (_: IOException) {
+            false
+        }
 
     private suspend fun load(
         api: GlimpseApi,
@@ -179,6 +190,7 @@ class PhotoFeed(
     }
 
     private companion object {
+        const val LOG_TAG = "PhotoFeed"
         val WINDOW: Duration = Duration.ofDays(31)
         val FIRST_BACKOFF: Duration = Duration.ofSeconds(1)
         val MAX_BACKOFF: Duration = Duration.ofSeconds(30)
