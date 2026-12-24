@@ -23,6 +23,8 @@ graphics-shapes = "1.1.0"
 profileinstaller = "1.4.1"
 junit = "4.13.2"
 robolectric = "4.18.1"
+# Compose's test library brings Espresso 3.5, which calls an InputManager method the newest Android removed.
+espresso = "3.7.0"
 spotless = "8.11.0"
 ktlint = "1.8.0"
 
@@ -32,6 +34,8 @@ compose-ui = { module = "androidx.compose.ui:ui" }
 compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-animation = { module = "androidx.compose.animation:animation" }
 compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
@@ -65,6 +69,7 @@ profileinstaller = { module = "androidx.profileinstaller:profileinstaller", vers
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
 
 mockito = { module = "org.mockito:mockito-core", version = "5.24.0" }
 

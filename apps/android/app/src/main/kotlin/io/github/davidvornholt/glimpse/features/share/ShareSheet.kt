@@ -15,13 +15,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LinkOff
@@ -101,7 +102,9 @@ internal fun ShareSheet(
     }
     ModalBottomSheet(onDismissRequest = { if (model.stage != Stage.Sending) onFinish() }, sheetState = sheetState) {
         Column(
-            Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).imePadding(),
+            // The sheet already keeps clear of the keyboard; scrolling reaches the buttons when they don't fit
+            // above it, as in landscape.
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (server == null && stage == Stage.Editing) {

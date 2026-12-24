@@ -24,7 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,16 +43,20 @@ enum class NoteTarget { Next, Last }
 
 /**
  * Writes a note for the next photo, which waits until the shutter, or
- * changes the last photo's note. Right after a photo, it starts on that one.
+ * changes the last of [todays] photos' note. Right after a photo, it starts
+ * on that one. [onSave] gets the last photo the sheet opened on.
  */
 @Composable
 fun CaptureNoteSheet(
     pendingNote: String?,
-    last: GalleryItem?,
+    todays: List<GalleryItem>,
     onDismiss: () -> Unit,
-    onSave: (NoteTarget, String?) -> Unit,
+    onSave: (NoteTarget, GalleryItem?, String?) -> Unit,
 ) {
-    var target by remember {
+    // The sheet stays on the photo it opened on, even when another one arrives meanwhile.
+    val lastId by rememberSaveable { mutableStateOf(todays.firstOrNull()?.id) }
+    val last = todays.firstOrNull { it.id == lastId }
+    var target by rememberSaveable {
         val recent = last != null && Duration.between(last.takenAt, Instant.now()) < RECENT
         mutableStateOf(if (pendingNote == null && recent) NoteTarget.Last else NoteTarget.Next)
     }
@@ -61,7 +65,7 @@ fun CaptureNoteSheet(
         title = stringResource(R.string.note_title),
         initial = noteFor(target),
         onDismiss = onDismiss,
-        onSave = { onSave(target, it) },
+        onSave = { onSave(target, last, it) },
         header = { text ->
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 NoteTarget.entries.forEachIndexed { index, option ->
