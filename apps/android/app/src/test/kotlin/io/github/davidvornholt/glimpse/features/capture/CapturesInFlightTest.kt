@@ -6,15 +6,17 @@ import kotlin.test.assertTrue
 
 class CapturesInFlightTest {
     @Test
-    fun `holds the camera until every photo has ended`() {
+    fun `a covered camera stays on until every photo has ended`() {
         val captures = CapturesInFlight()
-        assertTrue(captures.isEmpty)
+        assertTrue(captures.keepCameraOn(inFront = true))
+        assertFalse(captures.keepCameraOn(inFront = false))
         captures.begin("a")
         captures.begin("b")
+        assertTrue(captures.keepCameraOn(inFront = false))
         captures.end("a")
-        assertFalse(captures.isEmpty)
+        assertTrue(captures.keepCameraOn(inFront = false))
         captures.end("b")
-        assertTrue(captures.isEmpty)
+        assertFalse(captures.keepCameraOn(inFront = false))
     }
 
     @Test
@@ -24,6 +26,6 @@ class CapturesInFlightTest {
         captures.begin("b")
         captures.end("a")
         captures.end("a")
-        assertFalse(captures.isEmpty)
+        assertTrue(captures.keepCameraOn(inFront = false))
     }
 }

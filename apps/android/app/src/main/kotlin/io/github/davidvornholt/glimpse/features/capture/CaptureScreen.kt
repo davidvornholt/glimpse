@@ -290,7 +290,7 @@ fun CaptureScreen(
         val cameraOn = permission.granted && cameraActive
         Viewfinder(
             controller = controller,
-            active = cameraOn || !captures.isEmpty,
+            active = captures.keepCameraOn(cameraOn),
             onPreviewView = { previewView = it },
             onSwipe = { forward ->
                 val next = if (forward) CaptureMode.Scan else CaptureMode.Photo

@@ -12,7 +12,8 @@ import androidx.compose.runtime.mutableStateSetOf
 internal class CapturesInFlight {
     private val ids = mutableStateSetOf<String>()
 
-    val isEmpty: Boolean get() = ids.isEmpty()
+    /** Whether the camera stays bound, given whether it is in front ([inFront]). */
+    fun keepCameraOn(inFront: Boolean): Boolean = inFront || ids.isNotEmpty()
 
     fun begin(id: String) {
         ids += id
