@@ -31,4 +31,11 @@ export const newPairingCode = () =>
     (byte) => codeAlphabet[byte % codeAlphabet.length],
   ).join('');
 
-export const newDeviceId = () => randomBytes(idBytes).toString('base64url');
+/**
+ * A device id: 96 random bits in base64url. One that starts with `-` would
+ * read as options on a command line, so such ids are drawn again.
+ */
+export const newDeviceId = (): string => {
+  const id = randomBytes(idBytes).toString('base64url');
+  return id.startsWith('-') ? newDeviceId() : id;
+};
