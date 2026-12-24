@@ -83,6 +83,12 @@ class UploadPlanTest {
     }
 
     @Test
+    fun `waits when a proxy in front of the server refuses the body`() {
+        assertEquals(UploadPlan.Decision.RetryLater, failed(UploadStep.Original, api(413, ApiErrorTag.Unknown)))
+        assertEquals(UploadPlan.Decision.RetryLater, failed(UploadStep.Preview, api(413, ApiErrorTag.Unknown)))
+    }
+
+    @Test
     fun `stops for the whole phone when its token is gone`() {
         assertEquals(UploadPlan.Decision.Unpaired, failed(UploadStep.Original, api(401, ApiErrorTag.Unauthorized)))
     }
