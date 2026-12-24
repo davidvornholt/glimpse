@@ -7,12 +7,14 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
 import androidx.work.workDataOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import java.time.Duration
 
@@ -36,15 +38,29 @@ class UploadScheduler(
 
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    fun enqueue(id: String) {
-        // A change while an upload runs, such as a new note, queues another run behind it.
-        workManager.enqueueUniqueWork(name(id), ExistingWorkPolicy.APPEND_OR_REPLACE, request(id))
+    /**
+     * Queues an upload. A change while an upload runs, such as a new note, queues another run
+     * behind it. Work that only waits is replaced instead, because a run sends whatever the
+     * record holds, and appending to it would hold the change back until its pause after a
+     * failed try is over, which can be hours.
+     */
+    suspend fun enqueue(id: String) {
+        val running = works(id).any { it.state == WorkInfo.State.RUNNING }
+        val policy = if (running) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
+        workManager.enqueueUniqueWork(name(id), policy, request(id))
     }
 
     /** Queues an upload that has no work waiting or running, and leaves one that has alone. */
     fun resume(id: String) {
         workManager.enqueueUniqueWork(name(id), ExistingWorkPolicy.KEEP, request(id))
     }
+
+    /** Starts an upload that waits out the pause after a failed try at once, for when the server answers again. */
+    suspend fun retryNow(id: String) {
+        if (works(id).any { it.isBackingOff }) workManager.enqueueUniqueWork(name(id), ExistingWorkPolicy.REPLACE, request(id)).await()
+    }
+
+    private suspend fun works(id: String) = workManager.getWorkInfosForUniqueWorkFlow(name(id)).first()
 
     private fun request(id: String) =
         OneTimeWorkRequestBuilder<UploadWorker>()
@@ -94,3 +110,6 @@ class UploadScheduler(
         private val BACKOFF: Duration = Duration.ofSeconds(10)
     }
 }
+
+/** Waiting for its next try after a failed one, rather than for its first. */
+internal val WorkInfo.isBackingOff: Boolean get() = state == WorkInfo.State.ENQUEUED && runAttemptCount > 0

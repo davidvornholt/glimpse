@@ -2,6 +2,7 @@ package io.github.davidvornholt.glimpse.shared.photos
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import io.github.davidvornholt.glimpse.shared.api.ApiErrorTag
@@ -23,8 +24,11 @@ import io.github.davidvornholt.glimpse.shared.upload.CaptureStore
 import io.github.davidvornholt.glimpse.shared.upload.DeleteScheduler
 import io.github.davidvornholt.glimpse.shared.upload.UploadScheduler
 import io.github.davidvornholt.glimpse.shared.upload.deletionSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +44,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 data class GallerySnapshot(
     val items: List<GalleryItem> = emptyList(),
@@ -101,6 +106,21 @@ class PhotoLibrary(
             }
         }
         scope.launch { feed.lists.collect { removeDeleted(it) } }
+        // Subscribed at once, because the feed doesn't replay a connection that came before.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            feed.reached.collect {
+                try {
+                    retryWaiting()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    // Such as WorkManager's database failing. The work still goes once its pause is over.
+                    Log.e(LOG_TAG, "Couldn't start the waiting uploads and deletes", error)
+                }
+                // A server that keeps dropping the stream would otherwise restart every failed upload on each reconnect.
+                delay(RETRY_WAITING_PAUSE)
+            }
+        }
         scope.launch {
             captures.recoverCameras(::addCapture, ::cancelCapture)
             captures.prune()
@@ -481,11 +501,30 @@ class PhotoLibrary(
             .forEach { failed -> captures.update(failed.id) { it.copy(failure = null, registrations = 0) } }
     }
 
+    /**
+     * Starts the uploads and deletes that wait out a pause after a failed try, because the server
+     * answers again. They would otherwise wait for up to five hours, for example after the phone
+     * had internet but no way to the server.
+     */
+    private suspend fun retryWaiting() {
+        val session = sessions.currentSession() ?: return
+        captures.load()
+        captures.records.value.values
+            .filter { !it.isDone && it.failure == null }
+            .forEach { uploads.retryNow(it.id) }
+        deletes.retryNow(session.server)
+    }
+
     /** Queues every unfinished upload that has no work, such as those that waited while the phone was unpaired. */
     suspend fun resumeUploads() {
         captures.load()
         captures.records.value.values
             .filter { !it.isDone && it.failure == null }
             .forEach { uploads.resume(it.id) }
+    }
+
+    private companion object {
+        const val LOG_TAG = "PhotoLibrary"
+        val RETRY_WAITING_PAUSE = 30.seconds
     }
 }
