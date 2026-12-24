@@ -86,6 +86,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = false
+        // Robolectric reads the merged manifest, which declares the activity Compose tests start.
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -133,6 +135,7 @@ dependencies {
     implementation(libs.graphics.shapes)
     implementation(libs.profileinstaller)
     debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.mockito)
     testImplementation(libs.junit)
@@ -141,4 +144,6 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.work.testing)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.espresso.core)
 }

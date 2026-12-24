@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,7 +173,8 @@ fun CaptureScreen(
     var viewfinderBounds by remember { mutableStateOf(Rect.Zero) }
     var stripBounds by remember { mutableStateOf(Rect.Zero) }
     var flight by remember { mutableStateOf<Flight?>(null) }
-    var noteSheetOpen by remember { mutableStateOf(false) }
+    // Kept through a rotation, like the sheet's text and choices, because people turn the phone to type.
+    var noteSheetOpen by rememberSaveable { mutableStateOf(false) }
     val captures = remember { CapturesInFlight() }
     val stripState = rememberLazyListState()
 
@@ -376,14 +378,11 @@ fun CaptureScreen(
     }
 
     if (noteSheetOpen) {
-        // The sheet stays on the photo it opened on, even when another one arrives meanwhile.
-        val lastId = remember { todays.firstOrNull()?.id }
-        val last = todays.firstOrNull { it.id == lastId }
         CaptureNoteSheet(
             pendingNote = settings.pendingNote,
-            last = last,
+            photos = snapshot.items,
             onDismiss = { noteSheetOpen = false },
-            onSave = { target, note ->
+            onSave = { target, last, note ->
                 noteSheetOpen = false
                 when (target) {
                     NoteTarget.Next -> {

@@ -49,7 +49,6 @@ import kotlin.time.Duration.Companion.seconds
 /** The camera journal after the process dies, finished by the real image code. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Without the app manifest Robolectric would pick its oldest SDK, which has no ColorSpace.
 @Config(sdk = [Config.NEWEST_SDK])
 class CameraRecoveryTest {
     private val root = Files.createTempDirectory("recovery").toFile()
