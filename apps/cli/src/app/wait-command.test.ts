@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { join } from 'node:path';
-import { pairPhone, sendPhoto, testPhotoId } from '@glimpse/server/testing';
+import {
+  bearer,
+  pairPhone,
+  sendPhoto,
+  testPhotoId,
+} from '@glimpse/server/testing';
 import {
   failureOf,
   fixture,
@@ -20,6 +25,8 @@ afterEach(tearDown);
 
 const first = testPhotoId(1);
 const second = testPhotoId(2);
+const third = testPhotoId(3);
+const badGateway = 502;
 
 const previewOf = (id: string) =>
   join(runtimeDirectory(), 'glimpse', 'previews', `${id}.jpg`);
@@ -72,6 +79,50 @@ describe('glimpse wait', () => {
     expect(output.photos.map((photo: { id: string }) => photo.id)).toEqual([
       first,
       second,
+    ]);
+  });
+
+  it('returns the other photos when one preview fails, and which one failed', async () => {
+    for (const id of [first, second, third]) {
+      await sendPhoto(fixture.server, phone, id);
+    }
+    fixture.intercept = (request) =>
+      new URL(request.url).pathname === `/v1/photos/${second}/preview`
+        ? new Response('bad gateway', { status: badGateway })
+        : undefined;
+    const output = await runOk('wait', '--settle', '0');
+    expect(output.photos).toMatchObject([
+      { id: first, preview: previewOf(first) },
+      {
+        id: second,
+        preview: null,
+        error: { tag: 'UnexpectedResponse' },
+      },
+      { id: third, preview: previewOf(third) },
+    ]);
+    expect(output.photos[1].error.message).toContain('HTTP 502');
+
+    fixture.intercept = () => undefined;
+    const again = await runOk('wait', '--settle', '0');
+    expect(again.photos).toMatchObject([
+      { id: second, preview: previewOf(second) },
+    ]);
+  });
+
+  it('includes a note the user adds while it listens for more photos', async () => {
+    const waiting = runOk('wait', '--settle', '1');
+    await Bun.sleep(100);
+    await sendPhoto(fixture.server, phone, first);
+    await Bun.sleep(300);
+    const noted = await fixture.server.fetch(`/v1/photos/${first}`, {
+      method: 'PATCH',
+      headers: { ...bearer(phone), 'content-type': 'application/json' },
+      body: JSON.stringify({ note: 'what is this part?' }),
+    });
+    expect(noted.status).toBe(200);
+    const output = await waiting;
+    expect(output.photos).toMatchObject([
+      { id: first, note: 'what is this part?', preview: previewOf(first) },
     ]);
   });
 

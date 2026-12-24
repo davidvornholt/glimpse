@@ -1,5 +1,6 @@
 import process from 'node:process';
 import { Effect } from 'effect';
+import { CliError } from 'effect/cli';
 
 // stdout carries the server's data as JSON; stderr carries errors as JSON.
 // Pretty-print for people at a terminal; keep piped output compact for agents.
@@ -18,6 +19,20 @@ export const usageExitCode = 2;
 export type ReportedError = {
   readonly _tag: string;
   readonly message: string;
+};
+
+/**
+ * What a failure is reported as. The server's refusals carry the server's
+ * own tag, such as NotFound, so they read the same as in the API.
+ */
+export const reported = (error: unknown): ReportedError => {
+  if (CliError.isCliError(error)) {
+    return { _tag: 'UsageError', message: error.message };
+  }
+  const failure = error as ReportedError & { readonly tag?: string };
+  return failure._tag === 'ServerRejected' && failure.tag !== undefined
+    ? { _tag: failure.tag, message: failure.message }
+    : failure;
 };
 
 // Errors about the arguments themselves, as opposed to the server's state or the

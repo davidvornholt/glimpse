@@ -10,7 +10,6 @@ import {
   tinyJpeg,
 } from '@glimpse/server/testing';
 import { Effect, type FileSystem, PlatformError } from 'effect';
-import { reported } from './cli.ts';
 import {
   failureOf,
   fixture,
@@ -19,6 +18,7 @@ import {
   setUp,
   tearDown,
 } from './command-fixtures.ts';
+import { reported } from './output.ts';
 
 let phone: string;
 
