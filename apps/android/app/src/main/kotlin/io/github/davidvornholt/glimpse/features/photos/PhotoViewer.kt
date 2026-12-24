@@ -127,39 +127,65 @@ private fun ViewerContent(
     onClose: () -> Unit,
     actions: PhotoActions,
 ) {
+    // By id, so the note sheet survives a rotation and follows changes to the photo.
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    ViewerPages(
+        visibility = visibility,
+        items = items,
+        origin = origin,
+        currentId = currentId,
+        open = open,
+        loaded = loaded,
+        writingNote = editingId != null,
+        onNote = { editingId = it.id },
+        onPageChange = onPageChange,
+        onClose = onClose,
+        actions = actions,
+    )
+    // Outside the pages, whose restore can take another path, so the draft's saved state keeps its place.
+    // Before the gallery has loaded, the sheet would take its photo for deleted.
+    val id = editingId
+    if (loaded && id != null) {
+        ViewerNoteSheet(
+            photoId = id,
+            gallery = gallery,
+            onDismiss = { editingId = null },
+            onSave = { item, note ->
+                editingId = null
+                actions.setNote(item, note)
+            },
+        )
+    }
+}
+
+@Composable
+private fun ViewerPages(
+    visibility: AnimatedVisibilityScope,
+    items: List<GalleryItem>,
+    origin: String,
+    currentId: String,
+    open: Boolean,
+    loaded: Boolean,
+    writingNote: Boolean,
+    onNote: (GalleryItem) -> Unit,
+    onPageChange: (String) -> Unit,
+    onClose: () -> Unit,
+    actions: PhotoActions,
+) {
     val context = LocalContext.current
     var chrome by remember { mutableStateOf(true) }
     var zoomedId by remember { mutableStateOf<String?>(null) }
-    // By id, so the note sheet survives a rotation and follows changes to the photo.
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    val back by rememberPredictiveBack(enabled = open && editingId == null, onBack = onClose)
+    val back by rememberPredictiveBack(enabled = open && !writingNote, onBack = onClose)
     // A restored pager index belongs to the old list. Wait until we can anchor a fresh pager by id.
     val start = viewerStart(items.indexOfFirst { it.id == currentId }, loaded)
     val count by rememberUpdatedState(items.size)
     var anchored by remember { mutableStateOf(false) }
-    val closes = viewerCloses(start, anchored, items.isEmpty(), writingNote = editingId != null)
+    val closes = viewerCloses(start, anchored, items.isEmpty(), writingNote)
     LaunchedEffect(closes) { if (closes) onClose() }
-    // Before the gallery has loaded, the sheet would take its photo for deleted.
-    val noteSheet: @Composable () -> Unit = {
-        val id = editingId
-        if (loaded && id != null) {
-            ViewerNoteSheet(
-                photoId = id,
-                gallery = gallery,
-                onDismiss = { editingId = null },
-                onSave = { item, note ->
-                    editingId = null
-                    actions.setNote(item, note)
-                },
-            )
-        }
-    }
     if (!anchored && (start == null || start < 0)) {
         Box(Modifier.fillMaxSize().background(Color.Black).backGesture({ back }), contentAlignment = Alignment.Center) {
             if (start == null) LoadingIndicator()
         }
-        // A rotation or a restored app can land here with the photo gone and its note still being written.
-        noteSheet()
         return
     }
     val activePager = remember { PagerState(currentPage = start ?: 0) { count } }
@@ -231,7 +257,7 @@ private fun ViewerContent(
             ) {
                 ViewerBottom(
                     item = current,
-                    onNote = { editingId = current.id },
+                    onNote = { onNote(current) },
                     onSave = { actions.save(current) },
                     onShare = { actions.share(current, context) },
                     onDelete = { actions.delete(current) },
@@ -240,8 +266,6 @@ private fun ViewerContent(
             }
         }
     }
-
-    noteSheet()
 }
 
 @Composable

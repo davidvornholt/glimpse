@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,6 +43,24 @@ class ViewerNoteSheetTest {
         compose.onNode(hasSetTextAction()).performTextInput(" and the date")
 
         gallery = emptyList()
+
+        compose.onNodeWithText("Earlier note and the date").assertIsDisplayed()
+        compose.onNodeWithText("This photo was deleted, so the note can’t be saved.").assertIsDisplayed()
+        compose.onNodeWithText("Save").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `keeps the draft through a rotation after the photo is gone`() {
+        var gallery by mutableStateOf(listOf(photo))
+        StateRestorationTester(compose).run {
+            setContent {
+                ViewerNoteSheet(photo.id, gallery, onDismiss = {}, onSave = { item, note -> saved += item to note })
+            }
+            compose.onNode(hasSetTextAction()).performTextInput(" and the date")
+            gallery = emptyList()
+
+            emulateSavedInstanceStateRestore()
+        }
 
         compose.onNodeWithText("Earlier note and the date").assertIsDisplayed()
         compose.onNodeWithText("This photo was deleted, so the note can’t be saved.").assertIsDisplayed()
