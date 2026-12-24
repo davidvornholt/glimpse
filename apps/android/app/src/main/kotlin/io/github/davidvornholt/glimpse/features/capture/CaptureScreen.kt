@@ -1,7 +1,9 @@
 package io.github.davidvornholt.glimpse.features.capture
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import androidx.activity.compose.LocalActivity
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ZoomState
@@ -175,7 +177,23 @@ fun CaptureScreen(
     var flight by remember { mutableStateOf<Flight?>(null) }
     // Kept through a rotation, like the sheet's text and choices, because people turn the phone to type.
     var noteSheetOpen by rememberSaveable { mutableStateOf(false) }
-    val captures = remember { CapturesInFlight() }
+    val activity = LocalActivity.current
+    val cameraLifecycle = remember(lifecycleOwner) { CameraLifecycle(lifecycleOwner.lifecycle) }
+    DisposableEffect(cameraLifecycle) { onDispose { cameraLifecycle.close() } }
+    val captures =
+        remember(cameraLifecycle, activity) {
+            var orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            CapturesInFlight { busy ->
+                // Keeps the camera on when the user leaves the app right after the shutter.
+                cameraLifecycle.hold(busy)
+                // Turning the phone recreates the activity and resizes the preview, and either makes CameraX drop
+                // the photos it is still taking. So the screen keeps its orientation until they are saved.
+                activity?.run {
+                    if (busy) orientation = requestedOrientation
+                    requestedOrientation = if (busy) ActivityInfo.SCREEN_ORIENTATION_LOCKED else orientation
+                }
+            }
+        }
     val stripState = rememberLazyListState()
 
     val messages = CaptureMessages.from(context)
@@ -279,7 +297,7 @@ fun CaptureScreen(
                 library.cancelCapture(id)
                 show(messages.captureFailed)
             } catch (_: IllegalStateException) {
-                // The activity can rotate while the capture journal is being saved.
+                // The activity can be recreated while the capture journal is saved, as by a switch to dark mode.
                 library.cancelCapture(id)
                 show(messages.captureFailed)
             } finally {
@@ -292,6 +310,7 @@ fun CaptureScreen(
         val cameraOn = permission.granted && cameraActive
         Viewfinder(
             controller = controller,
+            lifecycleOwner = cameraLifecycle,
             active = captures.keepCameraOn(cameraOn),
             onPreviewView = { previewView = it },
             onSwipe = { forward ->
