@@ -155,7 +155,8 @@ class GlimpseApi(
 
     /**
      * `GET /v1/events` as a flow. It ends with an [IOException] or
-     * [ApiException] when the stream breaks; reconnecting is up to the caller.
+     * [ApiException] when the stream breaks or the answer isn't an event
+     * stream; reconnecting is up to the caller.
      */
     fun events(): Flow<ServerEvent> =
         callbackFlow {
@@ -203,10 +204,13 @@ class GlimpseApi(
                         response: Response?,
                     ) {
                         val error =
-                            if (response != null && !response.isSuccessful) {
-                                errorOf(response)
-                            } else {
-                                t ?: IOException("The event stream broke")
+                            when {
+                                response != null && !response.isSuccessful -> errorOf(response)
+
+                                // Something other than Glimpse answered, such as a proxy's login or maintenance page.
+                                response != null && !response.isEventStream() -> IOException("The server didn't answer with an event stream", t)
+
+                                else -> t ?: IOException("The event stream broke")
                             }
                         close(error)
                     }
@@ -310,6 +314,8 @@ class GlimpseApi(
             }
         }
     }
+
+    private fun Response.isEventStream(): Boolean = body.contentType()?.let { it.type == "text" && it.subtype == "event-stream" } == true
 
     private fun errorOf(response: Response): ApiException {
         val detail =
