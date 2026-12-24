@@ -137,11 +137,29 @@ private fun ViewerContent(
     val start = viewerStart(items.indexOfFirst { it.id == currentId }, loaded)
     val count by rememberUpdatedState(items.size)
     var anchored by remember { mutableStateOf(false) }
+    val closes = viewerCloses(start, anchored, items.isEmpty(), writingNote = editingId != null)
+    LaunchedEffect(closes) { if (closes) onClose() }
+    // Before the gallery has loaded, the sheet would take its photo for deleted.
+    val noteSheet: @Composable () -> Unit = {
+        val id = editingId
+        if (loaded && id != null) {
+            ViewerNoteSheet(
+                photoId = id,
+                gallery = gallery,
+                onDismiss = { editingId = null },
+                onSave = { item, note ->
+                    editingId = null
+                    actions.setNote(item, note)
+                },
+            )
+        }
+    }
     if (!anchored && (start == null || start < 0)) {
-        LaunchedEffect(start) { if (start == -1) onClose() }
         Box(Modifier.fillMaxSize().background(Color.Black).backGesture({ back }), contentAlignment = Alignment.Center) {
             if (start == null) LoadingIndicator()
         }
+        // A rotation or a restored app can land here with the photo gone and its note still being written.
+        noteSheet()
         return
     }
     val activePager = remember { PagerState(currentPage = start ?: 0) { count } }
@@ -158,9 +176,6 @@ private fun ViewerContent(
     val flight = remember { Flight(currentId) }
     val flyingId = if (settled) currentId else flight.id
     SideEffect { flight.id = flyingId }
-    // A note being written keeps the viewer open, so its draft isn't lost with the last photo.
-    val nothingLeft = items.isEmpty() && editingId == null
-    LaunchedEffect(nothingLeft) { if (nothingLeft) onClose() }
     // The controls follow the page that fills most of the screen, so they never act on a photo that
     // is sliding away.
     val current = items.getOrNull(activePager.currentPage) ?: items.firstOrNull { it.id == currentId }
@@ -226,17 +241,7 @@ private fun ViewerContent(
         }
     }
 
-    editingId?.let { id ->
-        ViewerNoteSheet(
-            photoId = id,
-            gallery = gallery,
-            onDismiss = { editingId = null },
-            onSave = { item, note ->
-                editingId = null
-                actions.setNote(item, note)
-            },
-        )
-    }
+    noteSheet()
 }
 
 @Composable
