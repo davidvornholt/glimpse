@@ -53,19 +53,17 @@ class DeleteScheduler(
         workManager.enqueueUniqueWork(name(id, server), ExistingWorkPolicy.KEEP, request(id, server)).await()
     }
 
-    /**
-     * Starts the deletes on [server] that wait out the pause after a failed try at once, for when
-     * the server answers again. WorkManager doubles that pause up to five hours and nothing else
-     * shortens it.
-     */
+    /** Starts the deletes on [server] that wait out the pause after a failed try at once, for when the server answers again. */
     suspend fun retryNow(server: String) {
         val serverTag = serverTag(server)
-        workManager
-            .getWorkInfosByTagFlow(TAG)
-            .first()
-            .filter { it.isBackingOff && serverTag in it.tags }
-            .mapNotNull { work -> work.tags.firstOrNull { it.startsWith(PHOTO_TAG) }?.removePrefix(PHOTO_TAG) }
-            .forEach { id -> workManager.enqueueUniqueWork(name(id, server), ExistingWorkPolicy.REPLACE, request(id, server)).await() }
+        for (work in workManager.getWorkInfosByTagFlow(TAG).first()) {
+            if (!work.isBackingOff || serverTag !in work.tags) continue
+            val id = work.tags.firstOrNull { it.startsWith(PHOTO_TAG) }?.removePrefix(PHOTO_TAG) ?: continue
+            workManager.enqueueUniqueWork(name(id, server), ExistingWorkPolicy.REPLACE, request(id, server)).await()
+            // Replacing already stopped it, unless it was queued under another spelling of the
+            // server's address, such as one with :443 from an older release.
+            workManager.cancelWorkById(work.id).await()
+        }
     }
 
     private fun request(

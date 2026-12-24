@@ -158,4 +158,20 @@ class RetryNowTest {
             tryOnce("delete-$server-photo")
             assertEquals(3, runs.get())
         }
+
+    @Test
+    fun `a delete queued under an older spelling of the server's address is replaced too`() =
+        runTest {
+            val deletes = deletes()
+            deletes.enqueue("photo", "https://glimpse.example.com:443")
+            tryOnce("delete-https://glimpse.example.com:443-photo")
+            val waiting = works("delete-https://glimpse.example.com:443-photo").single()
+
+            deletes.retryNow(server)
+
+            val open = tag("delete").filter { !it.state.isFinished }
+            assertEquals(listOf(WorkInfo.State.ENQUEUED to 0), open.map { it.state to it.runAttemptCount })
+            assertNotEquals(waiting.id, open.single().id)
+            assertTrue("delete-photo:photo" in open.single().tags)
+        }
 }

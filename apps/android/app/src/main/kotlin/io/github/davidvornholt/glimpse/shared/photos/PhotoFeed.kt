@@ -50,6 +50,7 @@ class PhotoFeed(
     private val listed = MutableSharedFlow<ServerList>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val removed = MutableSharedFlow<String>(extraBufferCapacity = 64)
     private val newlyViewed = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    private val reachedServer = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var job: Job? = null
     private var discarded: Session? = null
 
@@ -68,6 +69,9 @@ class PhotoFeed(
 
     /** The id of each photo the moment an agent first looks at it. */
     val viewed: SharedFlow<String> = newlyViewed.asSharedFlow()
+
+    /** Each time the stream reaches the server; one waits while a collector is busy. */
+    val reached: SharedFlow<Unit> = reachedServer.asSharedFlow()
 
     fun start() {
         if (job?.isActive == true) return
@@ -100,6 +104,7 @@ class PhotoFeed(
                             ServerEvent.Connected -> {
                                 state.value = Connection.Live
                                 backoff = FIRST_BACKOFF
+                                reachedServer.tryEmit(Unit)
                                 load(api, session.session)
                             }
 

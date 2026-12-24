@@ -2,6 +2,7 @@ package io.github.davidvornholt.glimpse.shared.photos
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import io.github.davidvornholt.glimpse.shared.api.ApiErrorTag
@@ -23,14 +24,15 @@ import io.github.davidvornholt.glimpse.shared.upload.CaptureStore
 import io.github.davidvornholt.glimpse.shared.upload.DeleteScheduler
 import io.github.davidvornholt.glimpse.shared.upload.UploadScheduler
 import io.github.davidvornholt.glimpse.shared.upload.deletionSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -41,6 +43,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 data class GallerySnapshot(
     val items: List<GalleryItem> = emptyList(),
@@ -102,7 +105,20 @@ class PhotoLibrary(
             }
         }
         scope.launch { feed.lists.collect { removeDeleted(it) } }
-        scope.launch { feed.connection.filter { it == Connection.Live }.collect { retryWaiting() } }
+        scope.launch {
+            feed.reached.collect {
+                try {
+                    retryWaiting()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    // Such as WorkManager's database failing. The work still goes once its pause is over.
+                    Log.e(LOG_TAG, "Couldn't start the waiting uploads and deletes", error)
+                }
+                // A server that keeps dropping the stream would otherwise restart every failed upload on each reconnect.
+                delay(RETRY_WAITING_PAUSE)
+            }
+        }
         scope.launch {
             captures.recoverCameras(::addCapture, ::cancelCapture)
             captures.prune()
@@ -503,5 +519,10 @@ class PhotoLibrary(
         captures.records.value.values
             .filter { !it.isDone && it.failure == null }
             .forEach { uploads.resume(it.id) }
+    }
+
+    private companion object {
+        const val LOG_TAG = "PhotoLibrary"
+        val RETRY_WAITING_PAUSE = 30.seconds
     }
 }

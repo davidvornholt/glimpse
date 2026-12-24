@@ -47,7 +47,7 @@ class UploadScheduler(
     suspend fun enqueue(id: String) {
         val running = works(id).any { it.state == WorkInfo.State.RUNNING }
         val policy = if (running) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE
-        workManager.enqueueUniqueWork(name(id), policy, request(id)).await()
+        workManager.enqueueUniqueWork(name(id), policy, request(id))
     }
 
     /** Queues an upload that has no work waiting or running, and leaves one that has alone. */
@@ -55,10 +55,7 @@ class UploadScheduler(
         workManager.enqueueUniqueWork(name(id), ExistingWorkPolicy.KEEP, request(id))
     }
 
-    /**
-     * Starts an upload that waits out the pause after a failed try at once, for when the server
-     * answers again. WorkManager doubles that pause up to five hours and nothing else shortens it.
-     */
+    /** Starts an upload that waits out the pause after a failed try at once, for when the server answers again. */
     suspend fun retryNow(id: String) {
         if (works(id).any { it.isBackingOff }) workManager.enqueueUniqueWork(name(id), ExistingWorkPolicy.REPLACE, request(id)).await()
     }
