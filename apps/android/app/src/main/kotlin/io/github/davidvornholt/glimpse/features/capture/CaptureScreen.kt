@@ -173,6 +173,7 @@ fun CaptureScreen(
     var stripBounds by remember { mutableStateOf(Rect.Zero) }
     var flight by remember { mutableStateOf<Flight?>(null) }
     var noteSheetOpen by remember { mutableStateOf(false) }
+    val captures = remember { CapturesInFlight() }
     val stripState = rememberLazyListState()
 
     val messages = CaptureMessages.from(context)
@@ -242,7 +243,10 @@ fun CaptureScreen(
                 1,
                 OriginalType.Jpeg,
             )
+        // Counted before the journal is written, so a photo opened in that moment can't unbind the camera first.
+        captures.begin(id)
         appScope.launch {
+            var handedOver = false
             try {
                 val file = library.beginCapture(record)
                 controller.takePicture(
@@ -250,6 +254,7 @@ fun CaptureScreen(
                     ContextCompat.getMainExecutor(context),
                     object : ImageCapture.OnImageSavedCallback {
                         override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                            captures.end(id)
                             appScope.launch {
                                 try {
                                     library.addCapture(record, file)
@@ -260,12 +265,14 @@ fun CaptureScreen(
                         }
 
                         override fun onError(exception: ImageCaptureException) {
+                            captures.end(id)
                             appScope.launch { library.cancelCapture(id) }
                             if (flight?.id == id) flight = null
                             show(messages.captureFailed)
                         }
                     },
                 )
+                handedOver = true
             } catch (_: IOException) {
                 library.cancelCapture(id)
                 show(messages.captureFailed)
@@ -273,6 +280,8 @@ fun CaptureScreen(
                 // The activity can rotate while the capture journal is being saved.
                 library.cancelCapture(id)
                 show(messages.captureFailed)
+            } finally {
+                if (!handedOver) captures.end(id)
             }
         }
     }
@@ -281,7 +290,7 @@ fun CaptureScreen(
         val cameraOn = permission.granted && cameraActive
         Viewfinder(
             controller = controller,
-            active = cameraOn,
+            active = cameraOn || !captures.isEmpty,
             onPreviewView = { previewView = it },
             onSwipe = { forward ->
                 val next = if (forward) CaptureMode.Scan else CaptureMode.Photo
