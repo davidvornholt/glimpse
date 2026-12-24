@@ -205,12 +205,21 @@ class GlimpseApi(
                     ) {
                         val error =
                             when {
-                                response != null && !response.isSuccessful -> errorOf(response)
+                                response != null && !response.isSuccessful -> {
+                                    errorOf(response)
+                                }
 
                                 // Something other than Glimpse answered, such as a proxy's login or maintenance page.
-                                response != null && !response.isEventStream() -> IOException("The server didn't answer with an event stream", t)
+                                response != null && !response.isEventStream() -> {
+                                    IOException(
+                                        "The server didn't answer with an event stream",
+                                        t,
+                                    )
+                                }
 
-                                else -> t ?: IOException("The event stream broke")
+                                else -> {
+                                    t ?: IOException("The event stream broke")
+                                }
                             }
                         close(error)
                     }

@@ -53,7 +53,16 @@ class PhotoFeedTest {
     private val crashes: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
 
     // Like the app's scope, where an exception nobody catches ends the process.
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error -> crashes += error })
+    private val appScope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler {
+                    _,
+                    error,
+                    ->
+                    crashes += error
+                },
+        )
 
     @BeforeTest
     fun start() = server.start()
