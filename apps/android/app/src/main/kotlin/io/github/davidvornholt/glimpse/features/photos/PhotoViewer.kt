@@ -62,7 +62,6 @@ import io.github.davidvornholt.glimpse.shared.photos.GalleryItem
 import io.github.davidvornholt.glimpse.shared.photos.UploadState
 import io.github.davidvornholt.glimpse.shared.ui.LocalSharedTransitionScope
 import io.github.davidvornholt.glimpse.shared.ui.LocalViewerSettled
-import io.github.davidvornholt.glimpse.shared.ui.NoteSheet
 import io.github.davidvornholt.glimpse.shared.ui.PhotoImage
 import io.github.davidvornholt.glimpse.shared.ui.SeenBadge
 import io.github.davidvornholt.glimpse.shared.ui.backGesture
@@ -78,13 +77,15 @@ import io.github.davidvornholt.glimpse.shared.ui.uploadStatus
 /**
  * A photo full screen, grown out of the thumbnail that opened it. Swipe
  * for the next one; tap to hide the controls. [shown] runs it open and
- * closed.
+ * closed. [items] are the photos it swipes through, and [gallery] all of
+ * them, where a note being written finds its photo.
  */
 @Composable
 fun PhotoViewer(
     shown: Transition<Boolean>,
     loaded: Boolean,
     items: List<GalleryItem>,
+    gallery: List<GalleryItem>,
     origin: String,
     currentId: String?,
     onPageChange: (String) -> Unit,
@@ -101,6 +102,7 @@ fun PhotoViewer(
         ViewerContent(
             visibility = this,
             items = items,
+            gallery = gallery,
             origin = origin,
             currentId = currentId.orEmpty(),
             open = shown.targetState,
@@ -116,6 +118,7 @@ fun PhotoViewer(
 private fun ViewerContent(
     visibility: AnimatedVisibilityScope,
     items: List<GalleryItem>,
+    gallery: List<GalleryItem>,
     origin: String,
     currentId: String,
     open: Boolean,
@@ -129,8 +132,7 @@ private fun ViewerContent(
     var zoomedId by remember { mutableStateOf<String?>(null) }
     // By id, so the note sheet survives a rotation and follows changes to the photo.
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    val editing = editingId?.let { id -> items.firstOrNull { it.id == id } }
-    val back by rememberPredictiveBack(enabled = open && editing == null, onBack = onClose)
+    val back by rememberPredictiveBack(enabled = open && editingId == null, onBack = onClose)
     // A restored pager index belongs to the old list. Wait until we can anchor a fresh pager by id.
     val start = viewerStart(items.indexOfFirst { it.id == currentId }, loaded)
     val count by rememberUpdatedState(items.size)
@@ -156,7 +158,9 @@ private fun ViewerContent(
     val flight = remember { Flight(currentId) }
     val flyingId = if (settled) currentId else flight.id
     SideEffect { flight.id = flyingId }
-    LaunchedEffect(items.isEmpty()) { if (items.isEmpty()) onClose() }
+    // A note being written keeps the viewer open, so its draft isn't lost with the last photo.
+    val nothingLeft = items.isEmpty() && editingId == null
+    LaunchedEffect(nothingLeft) { if (nothingLeft) onClose() }
     // The controls follow the page that fills most of the screen, so they never act on a photo that
     // is sliding away.
     val current = items.getOrNull(activePager.currentPage) ?: items.firstOrNull { it.id == currentId }
@@ -222,12 +226,12 @@ private fun ViewerContent(
         }
     }
 
-    editing?.let { item ->
-        NoteSheet(
-            title = stringResource(R.string.viewer_note_title),
-            initial = item.note,
+    editingId?.let { id ->
+        ViewerNoteSheet(
+            photoId = id,
+            gallery = gallery,
             onDismiss = { editingId = null },
-            onSave = { note ->
+            onSave = { item, note ->
                 editingId = null
                 actions.setNote(item, note)
             },
