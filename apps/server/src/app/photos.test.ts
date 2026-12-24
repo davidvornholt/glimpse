@@ -108,7 +108,7 @@ describe('waiting for a photo', () => {
   it('holds one request no longer than a proxy allows', async () => {
     const after = new Date().toISOString();
     const response = await get(
-      `/v1/photos/wait?after=${after}&timeoutSeconds=${maxWaitSeconds + 1}`,
+      `/v1/photos/wait?after=${after}&timeoutSeconds=31`,
     );
     expect(response.status).toBe(400);
   });
