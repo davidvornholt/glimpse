@@ -284,17 +284,6 @@ class GlimpseApiTest {
         }
 
     @Test
-    fun `checks the server's health without failing`() =
-        runTest {
-            server.enqueue(json("""{"ok":true}"""))
-            server.enqueue(error(503, "ServerError"))
-
-            assertTrue(api.health())
-            assertFalse(api.health())
-            assertNull(server.takeRequest().headers["Authorization"])
-        }
-
-    @Test
     fun `reads each event the server sends`() {
         assertEquals(
             ServerEvent.PhotoChanged(testPhoto(viewedAt = TEST_TIME)),

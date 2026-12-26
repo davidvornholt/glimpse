@@ -23,7 +23,6 @@ export const PhotoIdSchema = Schema.String.check(
 
 export const photoSources = ['camera', 'scan', 'share'] as const;
 export const PhotoSourceSchema = Schema.Literals(photoSources);
-export type PhotoSource = typeof PhotoSourceSchema.Type;
 
 export const originalTypes = [
   'image/jpeg',

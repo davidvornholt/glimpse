@@ -67,9 +67,8 @@ export const gitHistory = (cwd: string, head = 'HEAD'): ReleaseHistory => ({
 export const changeSubjects = (
   cwd: string,
   tag: string | null,
-  head = 'HEAD',
 ): Array<string> => {
-  const range = tag === null ? head : `${tag}..${head}`;
+  const range = tag === null ? 'HEAD' : `${tag}..HEAD`;
   return lines(
     gitOutput(cwd, ['log', '--format=%s', range, '--', ...apkPaths]),
   );

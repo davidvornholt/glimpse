@@ -38,10 +38,6 @@ class TokenCipher(
             null
         }
 
-    fun forgetKey() {
-        keyStore().deleteEntry(alias)
-    }
-
     private fun keyStore() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     private fun existingKey(): SecretKey? = keyStore().getKey(alias, null) as? SecretKey
