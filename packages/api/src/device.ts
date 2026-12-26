@@ -48,4 +48,3 @@ export const MeSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('owner') }),
   Schema.Struct({ kind: Schema.Literal('device'), device: DeviceSchema }),
 ]);
-export type Me = typeof MeSchema.Type;

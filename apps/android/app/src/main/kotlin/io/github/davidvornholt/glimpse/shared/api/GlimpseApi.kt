@@ -44,22 +44,6 @@ class GlimpseApi(
 
     private val jsonType = "application/json".toMediaType()
 
-    suspend fun health(): Boolean =
-        try {
-            call(
-                Request
-                    .Builder()
-                    .url(url("healthz"))
-                    .get()
-                    .build(),
-                authorized = false,
-            ) { it.isSuccessful }
-        } catch (_: IOException) {
-            false
-        } catch (_: ApiException) {
-            false
-        }
-
     suspend fun claim(
         code: String,
         deviceName: String,

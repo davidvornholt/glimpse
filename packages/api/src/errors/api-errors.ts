@@ -76,26 +76,9 @@ export class TooLarge extends Schema.TaggedError<TooLarge>()(
   { httpApiStatus: 413 },
 ) {}
 
-/** Anything unexpected. The details stay in the server's log. */
-export class ServerError extends Schema.TaggedError<ServerError>()(
-  'ServerError',
-  { message: Schema.String },
-  { httpApiStatus: 500 },
-) {}
-
 export const InvalidRequestBody = onTheWire('InvalidRequest', InvalidRequest);
 export const UnauthorizedBody = onTheWire('Unauthorized', Unauthorized);
 export const ForbiddenBody = onTheWire('Forbidden', Forbidden);
 export const NotFoundBody = onTheWire('NotFound', NotFound);
 export const ConflictBody = onTheWire('Conflict', Conflict);
 export const TooLargeBody = onTheWire('TooLarge', TooLarge);
-export const ServerErrorBody = onTheWire('ServerError', ServerError);
-
-export type ApiError =
-  | InvalidRequest
-  | Unauthorized
-  | Forbidden
-  | NotFound
-  | Conflict
-  | TooLarge
-  | ServerError;

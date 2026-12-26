@@ -97,11 +97,6 @@ enum class OriginalType(
 
     @SerialName("image/avif")
     Avif("image/avif", "avif"),
-    ;
-
-    companion object {
-        fun fromMimeType(mimeType: String?): OriginalType? = entries.firstOrNull { it.mimeType.equals(mimeType, ignoreCase = true) }
-    }
 }
 
 /** What `PUT /v1/photos/{id}` registers before the images follow. */

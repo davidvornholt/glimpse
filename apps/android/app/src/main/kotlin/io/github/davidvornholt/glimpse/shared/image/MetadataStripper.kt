@@ -53,7 +53,6 @@ object MetadataStripper {
             while (position < input.size && input.u8(position) == 0xFF) position++
             require(position < input.size) { "The JPEG ends inside a marker" }
             val marker = input.u8(position)
-            val markerStart = position - 1
             position++
             if (marker == MARKER_EOI) {
                 out.write(0xFF)
