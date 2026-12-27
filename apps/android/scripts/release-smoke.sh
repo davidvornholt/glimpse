@@ -174,7 +174,7 @@ alive() {
 wait_for() {
   local seconds=${2:-30}
   for _ in $(seq "$seconds"); do
-    if dump && [ -n "$(centre "$1" "${3:-}")" ]; then return 0; fi
+    if dump && [ -n "$(centre "$1" "${3:-}" || true)" ]; then return 0; fi
     sleep 1
   done
   alive "while waiting for \"$1\""
