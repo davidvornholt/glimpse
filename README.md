@@ -91,3 +91,5 @@ In the app, **Scan code** reads the code `glimpse pair` draws. When the server's
 ## License
 
 [MIT](LICENSE) © David Vornholt
+
+<!-- Trial. -->
