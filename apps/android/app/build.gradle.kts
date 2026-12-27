@@ -88,6 +88,11 @@ android {
         unitTests.isReturnDefaultValues = false
         // Robolectric reads the merged manifest, which declares the activity Compose tests start.
         unitTests.isIncludeAndroidResources = true
+        // Robolectric downloads Android itself while the tests run, so it needs the
+        // mirror from settings.gradle.kts separately.
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+        }
     }
 }
 
