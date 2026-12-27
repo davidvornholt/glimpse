@@ -4,7 +4,7 @@
 
 ## Serve the app on a fresh database
 
-`serveOnFreshDatabase` from `@davidvornholt/browser-testing/fresh-database` creates a database with a unique name on the server that `DATABASE_URL` names, lets the app migrate and seed it, starts the production server on it, and drops it when Playwright stops the server. `DATABASE_URL` must name a role that may create databases on a local or private server: locally the app's development database, in CI the Postgres service of the Standards workflow, which sets `DATABASE_URL` for the gate.
+`serveOnFreshDatabase` creates a database on the server that `DATABASE_URL` names, runs the app's production server on it, and drops it afterwards. Locally that is the development database's server, and in CI the Postgres service of the Standards workflow, which sets `DATABASE_URL`.
 
 Write `apps/web/browser/serve.ts`:
 
@@ -24,8 +24,8 @@ await serveOnFreshDatabase({
 });
 ```
 
-- `prepare` runs the app's own migrations and writes the made-up data the journeys start from, through the app's own repositories where they exist.
-- `command` starts the production build, the same way the app starts in production. The server gets `DATABASE_URL` set to the fresh database, plus the variables in `environment`. Pass a function of the database's URL to `environment` to replace `DATABASE_URL`, such as with a restricted role.
+- Seed the made-up data the journeys start from through the app's own repositories where they exist.
+- Start the server the same way as in production.
 - Choose a port that no dev server or other app's suite uses, because suites of different apps can run on one machine at once.
 
 Write `apps/web/playwright.config.ts`:
@@ -39,10 +39,8 @@ export default createBrowserTestConfig({
 });
 ```
 
-The configuration runs `browser/*.browser.ts`, starts the web server, and stops it with SIGTERM so `serve.ts` can drop its database. `--env-file=.env.local` gives a local run the development `DATABASE_URL`, and in CI, where the file doesn't exist, the workflow's variable applies.
-
 ## Wire the scripts
 
 - In `apps/web/package.json`, add `"test:browser": "playwright test"` and the dev dependencies `@davidvornholt/browser-testing` (`workspace:*`), `@playwright/test`, and `@axe-core/playwright`, at the versions `packages/browser-testing/package.json` declares. `isolated-playwright` runs the suite without the host network, so it doesn't reach a database on the host; use it only for an app without a database.
-- In the root `package.json`, add `"test:browser": "turbo run test:browser"`, and run `test:browser` in `check` and `check:fix`: `standards check && turbo run lint check-types test build test:browser --output-logs=errors-only`, with `lint:fix` in `check:fix`.
+- In the root `package.json`, add `"test:browser": "turbo run test:browser"`, and run `test:browser` in `check` and `check:fix`: `bun run standards check && turbo run lint check-types test build test:browser --output-logs=errors-only`, with `lint:fix` in `check:fix`.
 - In `turbo.json`, add the task `"test:browser": { "dependsOn": ["build"], "cache": false, "passThroughEnv": ["DATABASE_URL"] }`.
