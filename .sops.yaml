@@ -3,6 +3,7 @@ keys:
   - &david-workstation age1gxzu2f027zu227f4wyf4jh5sw0w495482qfzv5flmfyjvgzxm3ys8p9muz
   # GitHub Actions CI recipient (private key: SOPS_AGE_KEY Actions secret).
   - &github_actions_ci age1p3fdqx4nj29ve308mtwcuwgfzskn0djarq4dg4t74g8x6cwmnuqqx2wps6
+  - &github_actions_test_results age1rhy4uxnr5gpaagpye5d8lara0rdwax0uuq2ludpxwe8et7ly45eslla74n
 creation_rules:
   - path_regex: secrets/dev\.yaml$
     key_groups:
@@ -13,3 +14,9 @@ creation_rules:
       - age:
           - *david-workstation
           - *github_actions_ci
+  # The key of the bucket in which pull requests share their test results.
+  - path_regex: secrets/test-results-ci\.yaml$
+    key_groups:
+      - age:
+          - *david-workstation
+          - *github_actions_test_results
