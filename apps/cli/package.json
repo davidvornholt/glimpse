@@ -18,7 +18,7 @@
   "devDependencies": {
     "@davidvornholt/typescript-config": "workspace:*",
     "@glimpse/server": "workspace:*",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.5.0",
     "typescript": "7.0.2"
   }
 }

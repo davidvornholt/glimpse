@@ -15,10 +15,10 @@ import {
   registerPhoto,
   sampleMetadata,
   startTestServer,
-  type TestServer,
   testOrigin,
   testOwnerToken,
   testPhotoId,
+  type TestServer,
   tinyJpeg,
 } from './testing.ts';
 

@@ -45,7 +45,4 @@ export class FileNotSaved extends Schema.TaggedError<FileNotSaved>()(
 ) {}
 
 export type GlimpseFailure =
-  | NotSignedIn
-  | ServerRejected
-  | ServerUnreachable
-  | UnexpectedResponse;
+  NotSignedIn | ServerRejected | ServerUnreachable | UnexpectedResponse;

@@ -21,13 +21,12 @@ export const PairingLive = HttpApiBuilder.group(
 export const AccountLive = HttpApiBuilder.group(
   GlimpseApi,
   'account',
-  Effect.fn(function* (handlers) {
-    return handlers.handle('me', () =>
+  (handlers) =>
+    handlers.handle('me', () =>
       Effect.gen(function* () {
         return yield* CurrentCaller;
       }),
-    );
-  }),
+    ),
 );
 
 export const DevicesLive = HttpApiBuilder.group(

@@ -6,9 +6,9 @@ import process from 'node:process';
 import { BunServices } from '@effect/platform-bun';
 import {
   startTestServer,
-  type TestServer,
   testOrigin,
   testOwnerToken,
+  type TestServer,
 } from '@glimpse/server/testing';
 import {
   ConfigProvider,

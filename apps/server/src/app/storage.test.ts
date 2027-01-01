@@ -9,8 +9,8 @@ import {
   putPreview,
   registerPhoto,
   startTestServer,
-  type TestServer,
   testPhotoId,
+  type TestServer,
   tinyJpeg,
 } from './testing.ts';
 

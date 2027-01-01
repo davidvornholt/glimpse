@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
   bearer,
   startTestServer,
-  type TestServer,
   testOwnerToken,
+  type TestServer,
 } from './testing.ts';
 
 let server: TestServer;

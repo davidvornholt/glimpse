@@ -11,8 +11,8 @@ import {
 } from './image-checks.ts';
 import {
   publicPhoto,
-  type StoredPhoto,
   sameRegistration,
+  type StoredPhoto,
 } from './photo-records.ts';
 import type { PhotoState } from './photo-state.ts';
 
