@@ -12,9 +12,9 @@ import {
   sendPhoto,
   sentEvents,
   startTestServer,
-  type TestServer,
   testOwnerToken,
   testPhotoId,
+  type TestServer,
 } from './testing.ts';
 
 let server: TestServer;

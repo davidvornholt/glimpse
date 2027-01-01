@@ -10,10 +10,10 @@ import {
   sendPhoto,
   sentEvents,
   startTestServer,
-  type TestServer,
   testOrigin,
   testOwnerToken,
   testPhotoId,
+  type TestServer,
 } from './testing.ts';
 
 const pairingCode = /^[A-Z2-7]{24}$/u;
